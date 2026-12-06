@@ -489,3 +489,10 @@ export const getFilterDotColorClass = (color: TEventColor): string => {
 
 	return map[color] || "";
 };
+export const getOccurrenceTitle = (
+	event: Pick<IEvent, "name">,
+	occurrence: Pick<IOccurrence, "description">,
+): string => {
+	const description = occurrence.description?.trim();
+	return description ? `${description} - ${event.name}` : event.name;
+};

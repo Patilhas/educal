@@ -11,6 +11,7 @@ import {
 } from "@/features/calendar/helpers";
 import type { IEvent, IOccurrence } from "@/shared/calendar/types";
 import { EventBullet } from "@/features/calendar/views/month-view/event-bullet";
+import { getOccurrenceTitle } from "@/features/calendar/helpers";
 
 const eventBadgeVariants = cva(
   "flex w-full h-6.5 select-none items-center justify-between gap-1.5 truncate whitespace-nowrap rounded-md border px-2 text-xs cursor-grab",
@@ -102,7 +103,7 @@ export function MonthEventBadge({
                     {t("calendar.views.month.occurrenceDayOf", { day: occurrenceCurrentDay, total: occurrenceTotalDays ?? 0 })} •{" "}
                   </span>
                 )}
-                {event.name}
+                {getOccurrenceTitle(event, occurrence)}
               </p>
             )}
           </div>
