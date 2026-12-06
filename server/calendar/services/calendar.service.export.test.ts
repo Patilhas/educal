@@ -25,6 +25,7 @@ describe("CalendarService.exportAcademicYear", () => {
         status: "POR_FAZER",
         responsible: "DIRECAO",
         rules: [],
+        academicYearStart: 2025,
         occurrences: [
           { id: "o1", description: "", startDate: "2025-09-01T00:00:00.000Z", endDate: "2025-09-01T00:00:00.000Z" },
         ],
@@ -39,6 +40,7 @@ describe("CalendarService.exportAcademicYear", () => {
         status: "POR_FAZER",
         responsible: "DIRECAO",
         rules: [],
+        academicYearStart: 2024,
         occurrences: [
           { id: "o2", description: "", startDate: "2024-09-01T00:00:00.000Z", endDate: "2024-09-01T00:00:00.000Z" },
         ],

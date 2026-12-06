@@ -6,7 +6,7 @@ import type { IExportRow } from "./build-export-rows";
 import { getOccurrenceCellText } from "./get-occurrence-cell-text";
 import { calendar } from "@/i18n/pt/calendar";
 
-const FIXED_COLUMNS = ["Evento", "Categoria", "Classificação", "Estado", "Responsável"];
+const FIXED_COLUMNS = ["Evento", "Ocorrência", "Categoria", "Classificação", "Estado", "Responsável"];
 const FIXED_COLUMN_COUNT = FIXED_COLUMNS.length;
 
 const capitalize = (value: string): string =>
@@ -49,6 +49,7 @@ export const buildCalendarWorkbook = async (
   });
 
   sheet.getColumn(1).width = 32;
+  sheet.getColumn(2).width = 32;
   for (let i = 0; i < months.length; i++) {
     sheet.getColumn(FIXED_COLUMN_COUNT + 1 + i).width = 10;
   }
@@ -61,10 +62,11 @@ export const buildCalendarWorkbook = async (
 
     const rowValues = new Array(FIXED_COLUMN_COUNT + months.length).fill("");
     rowValues[0] = row.eventName;
-    rowValues[1] = resolveLabel(calendar.categories, row.category);
-    rowValues[2] = resolveLabel(calendar.classifications, row.classification);
-    rowValues[3] = resolveLabel(calendar.statuses, row.status);
-    rowValues[4] = resolveLabel(calendar.responsibles, row.responsible);
+    rowValues[1] = row.occurrenceName;
+    rowValues[2] = resolveLabel(calendar.categories, row.category);
+    rowValues[3] = resolveLabel(calendar.classifications, row.classification);
+    rowValues[4] = resolveLabel(calendar.statuses, row.status);
+    rowValues[5] = resolveLabel(calendar.responsibles, row.responsible);
 
     if (monthIndex >= 0) {
       rowValues[FIXED_COLUMN_COUNT + monthIndex] = getOccurrenceCellText(row.startDate, row.endDate);

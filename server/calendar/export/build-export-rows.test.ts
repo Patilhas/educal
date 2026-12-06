@@ -13,6 +13,7 @@ const makeEvent = (overrides: Partial<IEvent> = {}): IEvent => ({
   status: "POR_FAZER",
   responsible: "DIRECAO",
   rules: [],
+  academicYearStart: 2025,
   occurrences: [],
   user: baseUser,
   ...overrides,
@@ -66,6 +67,7 @@ describe("buildExportRows", () => {
     });
     const outOfYear = makeEvent({
       id: 2,
+      academicYearStart: 2024,
       name: "Fora do ano",
       occurrences: [{ id: "o2", description: "", startDate: "2024-09-01T00:00:00.000Z", endDate: "2024-09-01T00:00:00.000Z" }],
     });
