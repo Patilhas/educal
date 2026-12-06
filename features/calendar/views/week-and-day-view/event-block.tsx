@@ -12,6 +12,7 @@ import {
   getWeekEventColorClass,
 } from "@/features/calendar/helpers";
 import type { IEvent, IOccurrence } from "@/shared/calendar/types";
+import { getOccurrenceTitle } from "@/features/calendar/helpers";
 
 const calendarWeekEventCardVariants = cva(
   "flex select-none flex-col gap-0.5 truncate whitespace-nowrap rounded-md border px-2 py-1.5 text-xs focus-visible:outline-offset-2",
@@ -63,7 +64,7 @@ export function EventBlock({ event, occurrence, className }: IProps) {
                 </svg>
               )}
 
-              <p className="truncate font-semibold">{event.name}</p>
+              <p className="truncate font-semibold">{getOccurrenceTitle(event, occurrence)}</p>
             </div>
 
             {durationInMinutes > 25 && (

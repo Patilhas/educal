@@ -6,7 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useCalendar } from "@/features/calendar/contexts/calendar-context";
 import { useTranslations } from "@/i18n/use-translations";
 
-import { groupOccurrences } from "@/features/calendar/helpers";
+import { getOccurrenceTitle, groupOccurrences } from "@/features/calendar/helpers";
 import type { IEvent, IOccurrence } from "@/shared/calendar/types";
 import { CalendarTimeline } from "@/features/calendar/views/week-and-day-view/calendar-time-line";
 import { DayViewMultiDayEventsRow } from "@/features/calendar/views/week-and-day-view/day-view-multi-day-events-row";
@@ -161,7 +161,7 @@ export default function CalendarDayView({ singleDayOccurrences, multiDayOccurren
                   return (
                     <div key={occurrence.id} className="space-y-1.5">
                       <p className="line-clamp-2 text-sm font-semibold">
-                        {event.name}
+                        {getOccurrenceTitle(event, occurrence)}
                       </p>
 
                       {user && (

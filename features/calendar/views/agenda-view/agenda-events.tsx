@@ -22,6 +22,7 @@ import {
 import { ACTIVE_I18N } from "@/i18n/config";
 import { EventBullet } from "@/features/calendar/views/month-view/event-bullet";
 import { useTranslations } from "@/i18n/use-translations";
+import { getOccurrenceTitle } from "@/features/calendar/helpers";
 
 export default function AgendaEvents() {
   const {
@@ -119,7 +120,7 @@ export default function AgendaEvents() {
                             "text-foreground": badgeVariant === "dot",
                           })}
                         >
-                          {event.name}
+                          {getOccurrenceTitle(event, occurrence)}
                         </p>
                       </div>
                     </div>
