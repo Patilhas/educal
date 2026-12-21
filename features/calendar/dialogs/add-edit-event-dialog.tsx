@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { pruneOccurrenceConstraintRules } from "@/shared/calendar/rules/occurrence-constraints";
 import { useCalendar } from "@/features/calendar/contexts/calendar-context";
 import { EventMultiSelect } from "@/features/calendar/components/event-multi-select";
 import { EventConstraintList } from "@/features/calendar/components/event-constraint-list";
@@ -97,6 +98,12 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
   });
 
   const watchedOccurrences = useWatch({ control: form.control, name: "occurrences" });
+  const watchedYear = useWatch({ control: form.control, name: "academicYearStart" });
+  // The target picker lists the events of the year chosen in the form, not of the calendar.
+  const formYearEvents = useMemo(
+    () => allEvents.filter((e) => e.academicYearStart === (watchedYear ?? academicYearStart)),
+    [allEvents, watchedYear, academicYearStart],
+  );
 
   const eligibleAcademicYearOptions = useMemo(() => {
     const occurrenceDates = (watchedOccurrences ?? [])
@@ -191,6 +198,16 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
 
       const formattedEvent: IEvent = formatEventFromForm({ values, isEditing, event, defaultUser });
 
+      // Drop constraints that point at occurrences that no longer exist or lost their label.
+      const labelled = (o: { id: string; label?: string }) => !!o.label?.trim();
+      const ownLabelledIds = new Set(formattedEvent.occurrences.filter(labelled).map((o) => o.id));
+      const targetIds = new Set(ownLabelledIds);
+      for (const e of allEvents) {
+        if (e.id === event?.id) continue;
+        for (const o of e.occurrences) if (labelled(o)) targetIds.add(o.id);
+      }
+      formattedEvent.rules = pruneOccurrenceConstraintRules(formattedEvent.rules, ownLabelledIds, targetIds);
+
       if (isEditing) {
         await updateEvent(formattedEvent);
         toast.success(t("calendar.messages.updateSuccess"));
@@ -235,7 +252,7 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                 {t("common.actions.cancel")}
               </Button>
             </ModalClose>
-            <Button form="event-form" type="submit" size="sm">
+            <Button form="event-form" type="submit" size="sm" disabled={form.formState.isSubmitting}>
               {isEditing
                 ? t("calendar.dialogs.addEditEvent.submitEdit")
                 : t("calendar.dialogs.addEditEvent.submitAdd")}
@@ -554,7 +571,7 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                                       value={constraints}
                                       onChange={(c) => updateRuleConfig(index, fieldDef.id, c)}
                                       ownOccurrences={ownLabelledOccurrences}
-                                      events={yearEvents}
+                                      events={formYearEvents}
                                       currentEventId={event?.id}
                                       withDays={fieldDef.type === "occurrence-gap-constraints"}
                                     />

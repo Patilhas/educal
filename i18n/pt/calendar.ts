@@ -29,6 +29,7 @@ export const calendar = {
   views: {
     agenda: {
       noEvents: "Nenhum resultado encontrado.",
+      noEventsFiltered: "Nenhum resultado com os filtros ativos.",
       searchPlaceholder: "Escreve um comando ou pesquisa...",
       noEventsDesc: "Relaxa, não há nada planeado neste período.",
     },
@@ -125,6 +126,8 @@ export const calendar = {
           sourceMissing: "Esta ocorrência já não existe ou perdeu a etiqueta. Escolha outra.",
           removeMissing: "Remover ocorrências inexistentes",
           removeTarget: "Remover ocorrência",
+          incomplete:
+            "Linhas sem ocorrência ou sem alvos não são guardadas. Uma regra sem restrições completas também não é guardada.",
           add: "Adicionar restrição",
         },
         eventConstraintList: {

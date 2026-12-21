@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useTranslations } from "@/i18n/use-translations";
 import type { IOccurrenceConstraint } from "@/shared/calendar/rules/types";
+import { isIncompleteConstraint } from "@/shared/calendar/rules/occurrence-constraints";
 import type { IEvent } from "@/shared/calendar/types";
 
 export interface IOwnOccurrenceOption {
@@ -174,18 +175,23 @@ export function OccurrenceConstraintList({
                           <input
                             type="number"
                             min={1}
+                            max={365}
                             aria-label={t("calendar.dialogs.addEditEvent.rules.eventConstraintList.daysLabel")}
-                            value={target.minWorkingDays ?? 2}
-                            onChange={(e) =>
+                            // Uncontrolled so the field can be cleared while typing; only valid values are stored.
+                            defaultValue={target.minWorkingDays ?? 2}
+                            onChange={(e) => {
+                              const days = Number(e.target.value);
+                              if (!Number.isInteger(days) || days < 1 || days > 365) return;
                               update(index, {
                                 ...constraint,
                                 targets: constraint.targets.map((x) =>
-                                  x.occurrenceId === target.occurrenceId
-                                    ? { ...x, minWorkingDays: parseInt(e.target.value, 10) || 1 }
-                                    : x,
+                                  x.occurrenceId === target.occurrenceId ? { ...x, minWorkingDays: days } : x,
                                 ),
-                              })
-                            }
+                              });
+                            }}
+                            onBlur={(e) => {
+                              e.target.value = String(target.minWorkingDays ?? 2);
+                            }}
                             className="h-6 w-14 rounded border border-input bg-background px-2 text-xs"
                           />
                           <span className="text-muted-foreground">
@@ -234,6 +240,10 @@ export function OccurrenceConstraintList({
           </div>
         );
       })}
+
+      {value.some(isIncompleteConstraint) && (
+        <p className="text-xs text-amber-600 dark:text-amber-500">{t(`${K}.incomplete` as never)}</p>
+      )}
 
       {freeOwn.length > 0 && (
         <Button

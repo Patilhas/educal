@@ -37,7 +37,7 @@ function targetsOf(constraint: IOccurrenceConstraint): IOccurrenceConstraintTarg
 
 /**
  * Targets that `occurrence` must keep away from, according to the rule config.
- * Occurrences that no longer exist (deleted, other academic year) are skipped.
+ * Occurrences that no longer exist (deleted) are skipped; those of any academic year are resolved.
  */
 export function resolveTargets(
   config: Record<string, unknown>,
@@ -56,19 +56,26 @@ export function resolveTargets(
       for (const candidateEvent of events) {
         const found = candidateEvent.occurrences.find((o) => o.id === target.occurrenceId);
         if (!found) continue;
-        const mutual =
-          candidateEvent.id === event.id &&
-          constraints.some(
-            (c) =>
-              c.occurrenceId === found.id &&
-              targetsOf(c).some((t) => t.occurrenceId === occurrence.id),
-          );
+        const reverse =
+          candidateEvent.id === event.id
+            ? constraints
+                .filter((c) => c.occurrenceId === found.id)
+                .flatMap(targetsOf)
+                .find((t) => t.occurrenceId === occurrence.id)
+            : undefined;
+        const mutual = !!reverse;
+        // A pair that constrains each other is reported once (by the earlier occurrence),
+        // so that report must use the stricter of the two minimums.
+        const minWorkingDays =
+          target.minWorkingDays === undefined && reverse?.minWorkingDays === undefined
+            ? undefined
+            : Math.max(target.minWorkingDays ?? 0, reverse?.minWorkingDays ?? 0);
         result.push({
           event: candidateEvent,
           occurrence: found,
           start: parseISO(found.startDate),
           end: parseISO(found.endDate),
-          minWorkingDays: target.minWorkingDays,
+          minWorkingDays,
           mutual,
         });
         break;

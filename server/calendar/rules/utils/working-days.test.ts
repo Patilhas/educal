@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { countWorkingDaysBetween, countWorkingDaysInclusive } from "./working-days";
+import {
+  countWorkingDaysBetween,
+  countWorkingDaysBetweenDays,
+  countWorkingDaysInclusive,
+} from "./working-days";
 
 describe("countWorkingDaysBetween", () => {
   it("counts working days strictly between two weekdays with no weekend/holiday", () => {
@@ -57,5 +61,38 @@ describe("countWorkingDaysInclusive", () => {
     const start = new Date("2026-01-12T00:00:00.000Z");
     const end = new Date("2026-01-05T00:00:00.000Z");
     expect(countWorkingDaysInclusive(start, end)).toBe(0);
+  });
+});
+
+describe("countWorkingDaysBetweenDays", () => {
+  it("ignores the time of day", () => {
+    const from = new Date("2026-01-12T10:00:00.000Z"); // Monday
+    expect(countWorkingDaysBetweenDays(from, new Date("2026-01-13T08:00:00.000Z"))).toBe(0);
+    expect(countWorkingDaysBetweenDays(from, new Date("2026-01-13T23:00:00.000Z"))).toBe(0);
+    expect(countWorkingDaysBetweenDays(from, new Date("2026-01-14T00:30:00.000Z"))).toBe(1);
+  });
+
+  it("skips weekends and holidays", () => {
+    expect(countWorkingDaysBetweenDays(new Date("2026-01-09T12:00:00.000Z"), new Date("2026-01-12T12:00:00.000Z"))).toBe(0); // Fri -> Mon
+    expect(countWorkingDaysBetweenDays(new Date("2026-12-23T12:00:00.000Z"), new Date("2026-12-28T12:00:00.000Z"))).toBe(0);
+  });
+
+  it("returns 0 for the same day or reversed dates", () => {
+    const d = new Date("2026-01-12T10:00:00.000Z");
+    expect(countWorkingDaysBetweenDays(d, new Date("2026-01-12T18:00:00.000Z"))).toBe(0);
+    expect(countWorkingDaysBetweenDays(new Date("2026-02-01T00:00:00.000Z"), d)).toBe(0);
+  });
+});
+
+describe("bounded loops", () => {
+  const far = new Date("2999-01-01T00:00:00.000Z");
+  const now = new Date("2026-01-01T00:00:00.000Z");
+
+  it("finish quickly for dates centuries apart and still exceed any realistic minimum", () => {
+    const started = Date.now();
+    expect(countWorkingDaysBetween(now, far)).toBeGreaterThan(365);
+    expect(countWorkingDaysBetweenDays(now, far)).toBeGreaterThan(365);
+    expect(countWorkingDaysInclusive(now, far)).toBeGreaterThan(365);
+    expect(Date.now() - started).toBeLessThan(3000);
   });
 });

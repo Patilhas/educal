@@ -47,3 +47,32 @@ export function sanitizeOccurrenceConstraintRules(rules: IEventRule[]): IEventRu
     };
   });
 }
+
+/**
+ * Removes references that cannot work: sources that are not `validSourceIds`, targets that are
+ * not `validTargetIds`, and then whatever the plain sanitiser drops. Occurrence-constraint rules
+ * left with no constraint at all are removed (they would be saved but do nothing).
+ */
+export function pruneOccurrenceConstraintRules(
+  rules: IEventRule[],
+  validSourceIds: ReadonlySet<string>,
+  validTargetIds: ReadonlySet<string>,
+): IEventRule[] {
+  const pruned = rules.map((rule) => {
+    if (!isOccurrenceConstraintRule(rule.type)) return rule;
+    const list = (rule.config as { constraints?: IOccurrenceConstraint[] }).constraints;
+    const constraints = (Array.isArray(list) ? list : [])
+      .filter((c) => validSourceIds.has(c.occurrenceId))
+      .map((c) => ({ ...c, targets: c.targets.filter((t) => validTargetIds.has(t.occurrenceId)) }));
+    return { ...rule, config: { ...rule.config, constraints } };
+  });
+  return sanitizeOccurrenceConstraintRules(pruned).filter((rule) => {
+    if (!isOccurrenceConstraintRule(rule.type)) return true;
+    const list = (rule.config as { constraints?: unknown[] }).constraints;
+    return Array.isArray(list) && list.length > 0;
+  });
+}
+
+/** A row the user left half-filled: it will not be saved. */
+export const isIncompleteConstraint = (c: IOccurrenceConstraint) =>
+  !c.occurrenceId || c.targets.length === 0;

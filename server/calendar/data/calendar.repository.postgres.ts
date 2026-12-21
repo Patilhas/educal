@@ -88,6 +88,9 @@ function toDomainVacation(row: typeof vacationPeriods.$inferSelect): IVacationPe
   };
 }
 
+/** Arbitrary application-wide key for the advisory lock that serialises event id allocation. */
+const EVENT_ID_LOCK = 7_301_001;
+
 export class CalendarRepositoryPostgres implements ICalendarRepository {
   async listCategories(): Promise<ICategory[]> {
     return db.select().from(categories);
@@ -248,6 +251,8 @@ export class CalendarRepositoryPostgres implements ICalendarRepository {
   }
 
   private async nextEventId(tx: DbTransaction): Promise<number> {
+    // Two concurrent creates must not read the same max(id): serialise id allocation per transaction.
+    await tx.execute(sql`select pg_advisory_xact_lock(${EVENT_ID_LOCK})`);
     const [row] = await tx.select({ maxId: sql<number>`coalesce(max(${events.id}), 0)` }).from(events);
     return (row?.maxId ?? 0) + 1;
   }

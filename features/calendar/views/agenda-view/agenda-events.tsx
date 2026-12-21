@@ -32,7 +32,13 @@ export default function AgendaEvents() {
     agendaModeGroupBy,
     selectedDate,
     getEventColor,
+    selectedCategories,
+    selectedEventIds,
+    selectedUserId,
+    clearFilter,
   } = useCalendar();
+  const hasActiveFilters =
+    selectedCategories.length > 0 || selectedEventIds.length > 0 || selectedUserId !== "all";
   const { t } = useTranslations();
 
   // Transform events to occurrences
@@ -153,7 +159,18 @@ export default function AgendaEvents() {
             ))}
           </CommandGroup>
         ))}
-        <CommandEmpty>{t("calendar.views.agenda.noEvents")}</CommandEmpty>
+        <CommandEmpty>
+          {hasActiveFilters ? (
+            <div className="flex flex-col items-center gap-2">
+              <span>{t("calendar.views.agenda.noEventsFiltered")}</span>
+              <button type="button" onClick={clearFilter} className="text-xs underline underline-offset-2">
+                {t("calendar.filters.clearFilter")}
+              </button>
+            </div>
+          ) : (
+            t("calendar.views.agenda.noEvents")
+          )}
+        </CommandEmpty>
       </CommandList>
     </Command>
   );

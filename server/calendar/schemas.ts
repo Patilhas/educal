@@ -4,12 +4,26 @@ import { DomainError } from "@/server/shared/domain-error";
 import { SERVER_RULES } from "@/server/calendar/rules";
 import { isOccurrenceConstraintRule } from "@/shared/calendar/rules/occurrence-constraints";
 
+// Dates drive day-by-day rule loops, so they are kept inside a sane window.
+const MIN_YEAR = 2000;
+const MAX_YEAR = 2100;
+const MAX_OCCURRENCE_YEARS = 5;
+const MAX_OCCURRENCES_PER_EVENT = 200;
+const MAX_RULES_PER_EVENT = 20;
+
 const dateLikeString = z
   .string()
   .min(1)
   .refine((value) => !Number.isNaN(new Date(value).getTime()), {
     message: "Data inválida",
-  });
+  })
+  .refine(
+    (value) => {
+      const year = new Date(value).getUTCFullYear();
+      return year >= MIN_YEAR && year <= MAX_YEAR;
+    },
+    { message: `A data tem de estar entre ${MIN_YEAR} e ${MAX_YEAR}` },
+  );
 
 export const occurrencePayloadSchema = z
   .object({
@@ -25,7 +39,13 @@ export const occurrencePayloadSchema = z
   .refine((value) => new Date(value.endDate) > new Date(value.startDate), {
     message: "A data de fim deve ser posterior à data de início",
     path: ["endDate"],
-  });
+  })
+  .refine(
+    (value) =>
+      new Date(value.endDate).getTime() - new Date(value.startDate).getTime() <=
+      MAX_OCCURRENCE_YEARS * 366 * 86_400_000,
+    { message: `Uma ocorrência não pode durar mais de ${MAX_OCCURRENCE_YEARS} anos`, path: ["endDate"] },
+  );
 
 const occurrenceIdSchema = z.string().min(1).max(100);
 
@@ -83,7 +103,7 @@ export async function buildEventPayloadSchema() {
   return z.object({
     name: z.string().min(1),
     objective: z.string().min(1),
-    academicYearStart: z.number().int().positive().optional(),
+    academicYearStart: z.number().int().min(MIN_YEAR).max(MAX_YEAR).optional(),
     category: z.enum(categoryValues as [string, ...string[]]),
     classification: z.enum(classificationValues as [string, ...string[]]),
     status: z.enum(statusValues as [string, ...string[]]),
@@ -102,11 +122,11 @@ export async function buildEventPayloadSchema() {
           ctx.addIssue({ code: "custom", path: ["config"], message: "Configuração de regra inválida" });
         }
       }),
-    ).optional().default([]).refine(
+    ).max(MAX_RULES_PER_EVENT).optional().default([]).refine(
       (rules) => new Set(rules.map((r) => r.type)).size === rules.length,
       "Não podem existir regras duplicadas",
     ),
-    occurrences: z.array(occurrencePayloadSchema).min(1),
+    occurrences: z.array(occurrencePayloadSchema).min(1).max(MAX_OCCURRENCES_PER_EVENT),
   });
 }
 

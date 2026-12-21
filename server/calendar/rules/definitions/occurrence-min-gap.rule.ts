@@ -1,7 +1,7 @@
 import { parseISO } from "date-fns";
 import type { IRuleDefinition, IRuleViolation, IRuleValidationContext } from "../types";
 import type { IEvent, IOccurrence } from "@/shared/calendar/types";
-import { countWorkingDaysBetween } from "@/server/calendar/rules/utils/working-days";
+import { countWorkingDaysBetweenDays } from "@/server/calendar/rules/utils/working-days";
 import { labelOf, resolveTargets, shouldReport } from "@/server/calendar/rules/utils/occurrence-constraints";
 
 export const occurrenceMinGapRule: IRuleDefinition = {
@@ -33,8 +33,8 @@ export const occurrenceMinGapRule: IRuleDefinition = {
       if (required <= 0 || !shouldReport(occurrence, target)) continue;
 
       let gap: number;
-      if (target.start > ownEnd) gap = countWorkingDaysBetween(ownEnd, target.start);
-      else if (ownStart > target.end) gap = countWorkingDaysBetween(target.end, ownStart);
+      if (target.start > ownEnd) gap = countWorkingDaysBetweenDays(ownEnd, target.start);
+      else if (ownStart > target.end) gap = countWorkingDaysBetweenDays(target.end, ownStart);
       else gap = 0; // overlapping
 
       if (gap >= required) continue;

@@ -73,3 +73,37 @@ describe("occurrenceMinGap", () => {
     expect(v[0].messageParams?.actual).toBe("0");
   });
 });
+
+describe("occurrenceMinGap: calendar days, not clock times", () => {
+  // a1 ends Mon 2026-01-12 10:00Z; b1 starts the next day (Tue) at different times of day
+  const gapFor = (targetStart: string) => {
+    const a = makeEvent({ id: 1, name: "A", occurrences: [occ("a1", "A1", "2026-01-12T09:00:00.000Z", "2026-01-12T10:00:00.000Z")] });
+    const b = makeEvent({ id: 2, name: "B", occurrences: [occ("b1", "B1", targetStart, targetStart.replace(/T(\d\d)/, (_, h) => `T${String(Number(h) + 1).padStart(2, "0")}`))] });
+    return run(occurrenceMinGapRule, a, [a, b], [{ occurrenceId: "a1", targets: [{ occurrenceId: "b1", minWorkingDays: 1 }] }]);
+  };
+
+  it("flags consecutive days whatever the time of day (before and after the source's end time)", () => {
+    expect(gapFor("2026-01-13T08:00:00.000Z")).toHaveLength(1);
+    expect(gapFor("2026-01-13T12:00:00.000Z")).toHaveLength(1);
+  });
+
+  it("accepts one working day in between", () => {
+    expect(gapFor("2026-01-14T08:00:00.000Z")).toEqual([]);
+    expect(gapFor("2026-01-14T12:00:00.000Z")).toEqual([]);
+  });
+});
+
+describe("occurrenceMinGap: mutual constraints use the stricter minimum", () => {
+  it("reports once, with the larger of the two minimums", () => {
+    const a = makeEvent({ id: 1, name: "A", occurrences: [
+      occ("a1", "Primeira", "2026-01-12T09:00:00.000Z", "2026-01-12T10:00:00.000Z"), // Mon
+      occ("a2", "Segunda", "2026-01-15T09:00:00.000Z", "2026-01-15T10:00:00.000Z"), // Thu (2 days between)
+    ] });
+    const v = run(occurrenceMinGapRule, a, [a], [
+      { occurrenceId: "a1", targets: [{ occurrenceId: "a2", minWorkingDays: 1 }] },
+      { occurrenceId: "a2", targets: [{ occurrenceId: "a1", minWorkingDays: 5 }] },
+    ]);
+    expect(v).toHaveLength(1);
+    expect(v[0].messageParams).toMatchObject({ required: "5", actual: "2" });
+  });
+});

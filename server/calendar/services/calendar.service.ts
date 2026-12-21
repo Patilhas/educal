@@ -4,6 +4,10 @@ import { buildExportRows, type IExportRow } from "@/server/calendar/export/build
 import { validateEventRule, getRulesMetadata, minDurationRule, minDaysToNextRule } from "@/server/calendar/rules";
 import type { IRuleViolation } from "@/server/calendar/rules/types";
 import { remapOccurrenceConstraintRules } from "@/server/calendar/rules/utils/occurrence-constraints";
+import {
+  isOccurrenceConstraintRule,
+  pruneOccurrenceConstraintRules,
+} from "@/shared/calendar/rules/occurrence-constraints";
 import type {
   IAcademicYearMigrationResult,
   IAcademicYearRange,
@@ -11,6 +15,7 @@ import type {
   ICalendarRuleIssue,
   IEvent,
   IVacationPeriod,
+  IEventRule,
   IOccurrence,
 } from "@/shared/calendar/types";
 import {
@@ -91,8 +96,42 @@ export class CalendarService {
       })),
       user: request.auth.user,
     };
+    newEvent.rules = await this.pruneOccurrenceRules(newEvent.rules, newEvent.occurrences);
 
-    return calendarData.insertEventIntoAcademicYear(newEvent, academicYearStart);
+    try {
+      return await calendarData.insertEventIntoAcademicYear(newEvent, academicYearStart);
+    } catch (error) {
+      throw this.mapPersistenceError(error);
+    }
+  }
+
+  /**
+   * Occurrence-constraint rules may only start from an occurrence of this same event and point
+   * at occurrences that exist. Anything else (stale ids, blank rows, rules left empty) is dropped.
+   */
+  private async pruneOccurrenceRules(
+    rules: IEventRule[],
+    occurrences: IOccurrence[],
+    selfEventId?: number,
+  ): Promise<IEventRule[]> {
+    if (!rules.some((rule) => isOccurrenceConstraintRule(rule.type))) return rules;
+    const ownIds = new Set(occurrences.map((o) => o.id));
+    const targetIds = new Set(ownIds);
+    for (const other of await calendarData.listEvents()) {
+      if (other.id === selfEventId) continue;
+      for (const o of other.occurrences) targetIds.add(o.id);
+    }
+    return pruneOccurrenceConstraintRules(rules, ownIds, targetIds);
+  }
+
+  /** A repeated request (double click) hits a primary key: report it as a conflict, not a 500. */
+  private mapPersistenceError(error: unknown): unknown {
+    const code =
+      (error as { code?: string })?.code ?? (error as { cause?: { code?: string } })?.cause?.code;
+    if (code === "23505") {
+      return new DomainError("CONFLICT", 409, "O evento já foi guardado (pedido duplicado)");
+    }
+    return error;
   }
 
   async updateEvent(_request: IRequestWithAuth, eventId: number, payload: unknown): Promise<IEvent> {
@@ -134,6 +173,11 @@ export class CalendarService {
       })),
       user: existing.user,
     };
+    updatedEvent.rules = await this.pruneOccurrenceRules(
+      updatedEvent.rules,
+      updatedEvent.occurrences,
+      eventId,
+    );
 
     // If academic year changed, remove from old and insert into new academic year
     if (existing.academicYearStart !== targetAcademicYearStart) {
@@ -141,11 +185,19 @@ export class CalendarService {
       const deleted = await calendarData.deleteEvent(eventId);
       if (!deleted) throw new DomainError("NOT_FOUND", 404, "Evento não encontrado");
 
-      const inserted = await calendarData.insertEventIntoAcademicYear(updatedEvent, targetAcademicYearStart);
-      return inserted as IEvent;
+      try {
+        const inserted = await calendarData.insertEventIntoAcademicYear(updatedEvent, targetAcademicYearStart);
+        return inserted as IEvent;
+      } catch (error) {
+        throw this.mapPersistenceError(error);
+      }
     }
 
-    const saved = await calendarData.replaceEvent(eventId, updatedEvent);
+    const saved = await calendarData
+      .replaceEvent(eventId, updatedEvent)
+      .catch((error: unknown) => {
+        throw this.mapPersistenceError(error);
+      });
     if (!saved) {
       throw new DomainError("NOT_FOUND", 404, "Evento não encontrado");
     }

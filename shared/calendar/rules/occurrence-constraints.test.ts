@@ -52,3 +52,38 @@ describe("sanitizeOccurrenceConstraintRules", () => {
     });
   });
 });
+
+import { pruneOccurrenceConstraintRules, isIncompleteConstraint } from "@/shared/calendar/rules/occurrence-constraints";
+
+describe("pruneOccurrenceConstraintRules", () => {
+  const rule = (constraints: unknown[]) => ({ type: "occurrenceNoOverlap", config: { constraints } });
+  const own = new Set(["a", "b"]);
+  const targets = new Set(["a", "b", "x"]);
+
+  it("drops sources that are not own occurrences and targets that do not exist", () => {
+    const [result] = pruneOccurrenceConstraintRules(
+      [rule([{ occurrenceId: "a", targets: [{ occurrenceId: "x" }, { occurrenceId: "gone" }] }, { occurrenceId: "zzz", targets: [{ occurrenceId: "x" }] }])] as never,
+      own,
+      targets,
+    );
+    expect(result.config).toEqual({ constraints: [{ occurrenceId: "a", targets: [{ occurrenceId: "x" }] }] });
+  });
+
+  it("removes occurrence rules left without constraints but keeps other rules", () => {
+    const weekend = { type: "weekend", config: {} };
+    const result = pruneOccurrenceConstraintRules(
+      [weekend, rule([{ occurrenceId: "a", targets: [{ occurrenceId: "gone" }] }]), { type: "occurrenceMinGap", config: {} }] as never,
+      own,
+      targets,
+    );
+    expect(result).toEqual([weekend]);
+  });
+});
+
+describe("isIncompleteConstraint", () => {
+  it("is true for a missing source or no targets", () => {
+    expect(isIncompleteConstraint({ occurrenceId: "", targets: [{ occurrenceId: "b" }] })).toBe(true);
+    expect(isIncompleteConstraint({ occurrenceId: "a", targets: [] })).toBe(true);
+    expect(isIncompleteConstraint({ occurrenceId: "a", targets: [{ occurrenceId: "b" }] })).toBe(false);
+  });
+});
