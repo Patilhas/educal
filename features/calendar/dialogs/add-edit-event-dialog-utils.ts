@@ -1,6 +1,7 @@
 import { addMinutes, format, set } from "date-fns";
 import type { IEvent } from "@/shared/calendar/types";
 import type { TEventFormData } from "@/features/calendar/schemas";
+import { sanitizeOccurrenceConstraintRules } from "@/shared/calendar/rules/occurrence-constraints";
 
 interface InitialDateParams {
   event?: IEvent;
@@ -119,7 +120,7 @@ export const formatEventFromForm = ({
     status: values.status,
     responsible: values.responsible,
     notifyDaysBefore: values.notifyDaysBefore,
-    rules: values.rules,
+    rules: sanitizeOccurrenceConstraintRules(values.rules),
     occurrences: sortedOccurrences.map((occurrence) => ({
       id: occurrence.id,
       description: occurrence.description,

@@ -1,5 +1,6 @@
 import { parseISO } from "date-fns";
 import type { IEvent, IEventRule, IOccurrence } from "@/shared/calendar/types";
+import { isOccurrenceConstraintRule } from "@/shared/calendar/rules/occurrence-constraints";
 import type {
   IOccurrenceConstraint,
   IOccurrenceConstraintTarget,
@@ -15,13 +16,23 @@ export interface IResolvedTarget {
   mutual: boolean;
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+// Stored configs may be malformed (older data or hand-made requests): skip what is not usable.
 function getConstraints(config: Record<string, unknown>): IOccurrenceConstraint[] {
-  const list = (config as { constraints?: IOccurrenceConstraint[] }).constraints;
-  return Array.isArray(list) ? list : [];
+  const list = (config as { constraints?: unknown }).constraints;
+  return Array.isArray(list)
+    ? list.filter((c): c is IOccurrenceConstraint => isObject(c) && typeof c.occurrenceId === "string")
+    : [];
 }
 
 function targetsOf(constraint: IOccurrenceConstraint): IOccurrenceConstraintTarget[] {
-  return Array.isArray(constraint.targets) ? constraint.targets : [];
+  return Array.isArray(constraint.targets)
+    ? constraint.targets.filter(
+        (t): t is IOccurrenceConstraintTarget => isObject(t) && typeof t.occurrenceId === "string",
+      )
+    : [];
 }
 
 /**
@@ -91,18 +102,20 @@ export function remapOccurrenceConstraintRules(
 ): IEventRule[] {
   const remap = (id: string) => idMap.get(id) ?? id;
   return rules.map((rule) => {
-    const constraints = (rule.config as { constraints?: IOccurrenceConstraint[] }).constraints;
-    if (!rule.type.startsWith("occurrence") || !Array.isArray(constraints)) {
+    if (
+      !isOccurrenceConstraintRule(rule.type) ||
+      !Array.isArray((rule.config as { constraints?: unknown }).constraints)
+    ) {
       return structuredClone(rule);
     }
     return {
       ...rule,
       config: {
         ...rule.config,
-        constraints: constraints.map((c) => ({
+        constraints: getConstraints(rule.config).map((c) => ({
           ...c,
           occurrenceId: remap(c.occurrenceId),
-          targets: (c.targets ?? []).map((t) => ({ ...t, occurrenceId: remap(t.occurrenceId) })),
+          targets: targetsOf(c).map((t) => ({ ...t, occurrenceId: remap(t.occurrenceId) })),
         })),
       },
     };

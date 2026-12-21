@@ -124,6 +124,7 @@ export const calendar = {
           missing: "Ocorrência removida",
           sourceMissing: "Esta ocorrência já não existe ou perdeu a etiqueta. Escolha outra.",
           removeMissing: "Remover ocorrências inexistentes",
+          removeTarget: "Remover ocorrência",
           add: "Adicionar restrição",
         },
         eventConstraintList: {

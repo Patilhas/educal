@@ -49,7 +49,15 @@ function toDomainEvent(row: EventWithRelations): IEvent {
     rules: row.rules.map((r): IEventRule => ({ type: r.type, config: r.config })),
     occurrences: row.occurrences
       .slice()
-      .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())
+      // Total order, so occurrences with the same start keep a stable position.
+      .sort(
+        (a, b) =>
+          a.startDate.getTime() - b.startDate.getTime() ||
+          a.endDate.getTime() - b.endDate.getTime() ||
+          a.description.localeCompare(b.description) ||
+          (a.label ?? "").localeCompare(b.label ?? "") ||
+          a.id.localeCompare(b.id),
+      )
       .map(
         (o): IOccurrence => ({
           id: o.id,

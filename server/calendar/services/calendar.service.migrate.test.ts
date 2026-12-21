@@ -108,4 +108,23 @@ describe("CalendarService.migrateAcademicYear and occurrence rules", () => {
     expect(result.createdEvents).toBe(1);
     expect(result.skippedEvents).toBe(0);
   });
+
+  it("points rules at the kept copy when two source events are identical within the batch", async () => {
+    state.events = [
+      makeEvent(1, "C", 2025, [{ id: "c1", label: "LC", date: "2025-09-15" }], [noOverlap("c1", "d1")]),
+      makeEvent(2, "D", 2025, [{ id: "d1", label: "LD", date: "2025-10-15" }]),
+      // identical to D, same batch
+      makeEvent(3, "D", 2025, [{ id: "d2", label: "LD", date: "2025-10-15" }]),
+      makeEvent(4, "E", 2025, [{ id: "e1", label: "LE", date: "2025-11-15" }], [noOverlap("e1", "d2")]),
+    ];
+
+    const result = await new CalendarService().migrateAcademicYear(request, 2025);
+
+    expect(result.createdEvents).toBe(3);
+    expect(result.skippedEvents).toBe(1);
+    const d = state.inserted.find((e) => e.name === "D")!;
+    const e = state.inserted.find((x) => x.name === "E")!;
+    // E pointed at the skipped duplicate (d2): it must now point at the inserted D
+    expect(constraintOf(e).targets).toEqual([{ occurrenceId: d.occurrences[0].id }]);
+  });
 });

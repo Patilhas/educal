@@ -2,6 +2,7 @@ import { z } from "zod";
 import { calendarData } from "@/server/calendar/data/calendar.data";
 import { DomainError } from "@/server/shared/domain-error";
 import { SERVER_RULES } from "@/server/calendar/rules";
+import { isOccurrenceConstraintRule } from "@/shared/calendar/rules/occurrence-constraints";
 
 const dateLikeString = z
   .string()
@@ -25,6 +26,27 @@ export const occurrencePayloadSchema = z
     message: "A data de fim deve ser posterior à data de início",
     path: ["endDate"],
   });
+
+const occurrenceIdSchema = z.string().min(1).max(100);
+
+/** Config of occurrenceNoOverlap / occurrenceMinGap. Bounded so a payload cannot be abusive. */
+export const occurrenceConstraintsConfigSchema = z.object({
+  constraints: z
+    .array(
+      z.object({
+        occurrenceId: occurrenceIdSchema,
+        targets: z
+          .array(
+            z.object({
+              occurrenceId: occurrenceIdSchema,
+              minWorkingDays: z.number().int().min(1).max(365).optional(),
+            }),
+          )
+          .max(100),
+      }),
+    )
+    .max(100),
+});
 
 /**
  * Build a Zod event schema whose enum values are loaded dynamically from the
@@ -74,6 +96,11 @@ export async function buildEventPayloadSchema() {
           "Tipo de regra inválido",
         ),
         config: z.record(z.string(), z.unknown()),
+      }).superRefine((rule, ctx) => {
+        if (!isOccurrenceConstraintRule(rule.type)) return;
+        if (!occurrenceConstraintsConfigSchema.safeParse(rule.config).success) {
+          ctx.addIssue({ code: "custom", path: ["config"], message: "Configuração de regra inválida" });
+        }
       }),
     ).optional().default([]).refine(
       (rules) => new Set(rules.map((r) => r.type)).size === rules.length,

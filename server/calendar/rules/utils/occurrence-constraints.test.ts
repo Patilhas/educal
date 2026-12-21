@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { remapOccurrenceConstraintRules } from "./occurrence-constraints";
+import { remapOccurrenceConstraintRules, resolveTargets } from "./occurrence-constraints";
 import type { IEventRule } from "@/shared/calendar/types";
 
 describe("remapOccurrenceConstraintRules", () => {
@@ -30,5 +30,27 @@ describe("remapOccurrenceConstraintRules", () => {
   it("tolerates malformed configs", () => {
     const bad: IEventRule = { type: "occurrenceNoOverlap", config: {} };
     expect(remapOccurrenceConstraintRules([bad], idMap)[0].config).toEqual({});
+  });
+});
+
+describe("malformed stored configs", () => {
+  const occ = { id: "o1", description: "d", label: "L", startDate: "2027-01-01T10:00:00.000Z", endDate: "2027-01-01T11:00:00.000Z" };
+  const event = {
+    id: 1, name: "E", objective: "", category: "TFM", classification: "PLANEAMENTO", status: "POR_FAZER",
+    responsible: "DIRECAO", rules: [], academicYearStart: 2026, occurrences: [occ],
+    user: { id: "u", name: "U", picturePath: null, role: "editor" },
+  } as never;
+
+  it("resolveTargets ignores null constraints and null targets", () => {
+    const config = { constraints: [null, { occurrenceId: "o1", targets: [null, { occurrenceId: 5 }] }] };
+    expect(resolveTargets(config, event, occ as never, [event])).toEqual([]);
+  });
+
+  it("remapOccurrenceConstraintRules does not throw on null entries", () => {
+    const rules = [
+      { type: "occurrenceNoOverlap", config: { constraints: [null, { occurrenceId: "o1", targets: [null, { occurrenceId: "o2" }] }] } },
+    ];
+    const result = remapOccurrenceConstraintRules(rules, new Map([["o1", "n1"], ["o2", "n2"]]));
+    expect(result[0].config).toEqual({ constraints: [{ occurrenceId: "n1", targets: [{ occurrenceId: "n2" }] }] });
   });
 });

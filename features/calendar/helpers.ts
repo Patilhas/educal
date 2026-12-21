@@ -513,3 +513,14 @@ export const filterCalendarEvents = (events: IEvent[], filters: ICalendarFilters
 			(filters.userId === "all" || event.user.id === filters.userId) &&
 			(filters.eventIds.length === 0 || filters.eventIds.includes(event.id)),
 	);
+
+/** Selected event ids that still exist in the given academic year (deleted or moved ones drop out). */
+export function getEffectiveEventIds(
+  selectedEventIds: number[],
+  events: Pick<IEvent, "id" | "academicYearStart">[],
+  academicYearStart: number,
+): number[] {
+  return selectedEventIds.filter((id) =>
+    events.some((e) => e.id === id && e.academicYearStart === academicYearStart),
+  );
+}

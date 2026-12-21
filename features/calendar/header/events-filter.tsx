@@ -36,12 +36,6 @@ export function EventsFilter() {
     return map;
   }, [yearEvents]);
 
-  // Ignore ids that do not belong to the current academic year.
-  const activeIds = useMemo(
-    () => selectedEventIds.filter((id) => yearEvents.some((e) => e.id === id)),
-    [selectedEventIds, yearEvents],
-  );
-
   const toggle = (id: number) => {
     setSelectedEventIds(
       selectedEventIds.includes(id)
@@ -55,12 +49,12 @@ export function EventsFilter() {
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant={activeIds.length > 0 ? "secondary" : "outline"}
+          variant={selectedEventIds.length > 0 ? "secondary" : "outline"}
           className="cursor-pointer gap-2"
         >
           <ListFilter className="h-4 w-4" />
-          {activeIds.length > 0
-            ? t("calendar.filters.eventsFilter.buttonActive", { count: activeIds.length })
+          {selectedEventIds.length > 0
+            ? t("calendar.filters.eventsFilter.buttonActive", { count: selectedEventIds.length })
             : t("calendar.filters.eventsFilter.button")}
         </Button>
       </PopoverTrigger>
@@ -74,7 +68,7 @@ export function EventsFilter() {
                 {categoryEvents.map((event) => (
                   <CommandItem
                     key={event.id}
-                    value={`${event.id}-${event.name}`}
+                    value={`${event.name} #${event.id}`}
                     onSelect={() => toggle(event.id)}
                   >
                     <span className="truncate">{event.name}</span>
@@ -93,7 +87,7 @@ export function EventsFilter() {
               variant="ghost"
               size="sm"
               className="w-full justify-start gap-2"
-              disabled={activeIds.length === 0}
+              disabled={selectedEventIds.length === 0}
               onClick={() => setSelectedEventIds([])}
             >
               <RefreshCcw className="size-3.5" />

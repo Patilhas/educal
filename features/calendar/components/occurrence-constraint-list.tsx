@@ -98,7 +98,10 @@ export function OccurrenceConstraintList({
         };
 
         return (
-          <div key={index} className="space-y-2 rounded-md border bg-background p-2.5">
+          <div
+            key={constraint.occurrenceId || `new-${index}`}
+            className="space-y-2 rounded-md border bg-background p-2.5"
+          >
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1 space-y-1">
                 <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70">
@@ -106,7 +109,14 @@ export function OccurrenceConstraintList({
                 </span>
                 <Select
                   value={sourceMissing ? "" : constraint.occurrenceId}
-                  onValueChange={(id) => update(index, { ...constraint, occurrenceId: id })}
+                  onValueChange={(id) =>
+                    update(index, {
+                      ...constraint,
+                      occurrenceId: id,
+                      // the new source cannot be a target of itself
+                      targets: constraint.targets.filter((x) => x.occurrenceId !== id),
+                    })
+                  }
                 >
                   <SelectTrigger
                     size="sm"
@@ -164,6 +174,7 @@ export function OccurrenceConstraintList({
                           <input
                             type="number"
                             min={1}
+                            aria-label={t("calendar.dialogs.addEditEvent.rules.eventConstraintList.daysLabel")}
                             value={target.minWorkingDays ?? 2}
                             onChange={(e) =>
                               update(index, {
@@ -186,7 +197,7 @@ export function OccurrenceConstraintList({
                         type="button"
                         onClick={() => toggleTarget(target.occurrenceId)}
                         className="text-muted-foreground hover:text-foreground"
-                        aria-label="Remove"
+                        aria-label={t(`${K}.removeTarget` as never)}
                       >
                         <X className="size-3" />
                       </button>

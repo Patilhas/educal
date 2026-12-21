@@ -235,18 +235,30 @@ export class CalendarService {
       ),
     );
 
-    // Events that already exist (identical) in the target year are skipped. Rules of
-    // other events that point at them must use the occurrences that already exist
-    // there; identical events have their occurrences in the same order.
+    // Events that already exist (identical) in the target year, or that repeat an earlier
+    // source event of this batch, are skipped. Rules of other events that point at their
+    // occurrences must use the occurrences that will exist; identical events have their
+    // occurrences in the same order.
+    const firstBySignature = new Map<string, IEvent>();
     for (const sourceEvent of sourceEvents) {
       const signature = this.buildEventSignature(
         this.cloneEventForAcademicYear(sourceEvent, targetAcademicYearStart),
       );
       const existing = existingBySignature.get(signature);
-      if (!existing || existing.occurrences.length !== sourceEvent.occurrences.length) continue;
-      sourceEvent.occurrences.forEach((occurrence, index) => {
-        occurrenceIdMap.set(occurrence.id, existing.occurrences[index].id);
-      });
+      if (existing && existing.occurrences.length === sourceEvent.occurrences.length) {
+        sourceEvent.occurrences.forEach((occurrence, index) => {
+          occurrenceIdMap.set(occurrence.id, existing.occurrences[index].id);
+        });
+        continue;
+      }
+      const first = firstBySignature.get(signature);
+      if (first && first.occurrences.length === sourceEvent.occurrences.length) {
+        sourceEvent.occurrences.forEach((occurrence, index) => {
+          occurrenceIdMap.set(occurrence.id, occurrenceIdMap.get(first.occurrences[index].id)!);
+        });
+      } else {
+        firstBySignature.set(signature, sourceEvent);
+      }
     }
 
     const savedEvents: IEvent[] = [];

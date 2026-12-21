@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterCalendarEvents, getOccurrenceTitle } from "./helpers";
+import { filterCalendarEvents, getEffectiveEventIds, getOccurrenceTitle } from "./helpers";
 import type { IEvent } from "@/shared/calendar/types";
 
 describe("getOccurrenceTitle", () => {
@@ -38,5 +38,29 @@ describe("filterCalendarEvents", () => {
 
   it("ignores selected events that belong to another academic year", () => {
     expect(ids(filterCalendarEvents(events, { ...base, eventIds: [4] }))).toEqual([]);
+  });
+});
+
+describe("getEffectiveEventIds", () => {
+  const events = [
+    { id: 1, academicYearStart: 2026 },
+    { id: 2, academicYearStart: 2026 },
+    { id: 3, academicYearStart: 2027 },
+  ];
+
+  it("keeps ids that exist in the current academic year", () => {
+    expect(getEffectiveEventIds([1, 2], events, 2026)).toEqual([1, 2]);
+  });
+
+  it("drops ids of deleted events", () => {
+    expect(getEffectiveEventIds([1, 99], events, 2026)).toEqual([1]);
+  });
+
+  it("drops ids of events that moved to another academic year", () => {
+    expect(getEffectiveEventIds([1, 3], events, 2026)).toEqual([1]);
+  });
+
+  it("becomes empty (no filter) when every selected event is gone", () => {
+    expect(getEffectiveEventIds([99], events, 2026)).toEqual([]);
   });
 });

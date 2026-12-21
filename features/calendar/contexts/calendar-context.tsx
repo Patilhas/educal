@@ -12,7 +12,11 @@ import { useLocalStorage } from "@/features/calendar/hooks";
 import type { IEvent, IEventEnums, IVacationPeriod, TEventCategory } from "@/shared/calendar/types";
 import type { IUser } from "@/shared/user/types";
 import { canManageCalendarEvents } from "@/shared/user/roles";
-import { filterCalendarEvents, getEventColorByCategory } from "@/features/calendar/helpers";
+import {
+  filterCalendarEvents,
+  getEffectiveEventIds,
+  getEventColorByCategory,
+} from "@/features/calendar/helpers";
 import type { TCalendarView, TEventColor } from "@/features/calendar/types";
 import { registerRuleTranslations } from "@/i18n/register-rules";
 
@@ -267,15 +271,22 @@ export function CalendarProvider({
     setSelectedUserId("all");
   };
 
+  // Ids of events that were deleted or moved to another academic year are ignored,
+  // otherwise a stale selection would hide every event without any visible filter.
+  const effectiveEventIds = useMemo(
+    () => getEffectiveEventIds(selectedEventIds, allEvents, academicYearStart),
+    [selectedEventIds, allEvents, academicYearStart],
+  );
+
   const filteredEvents = useMemo(
     () =>
       filterCalendarEvents(allEvents, {
         categories: selectedCategories,
         userId: selectedUserId,
         academicYearStart,
-        eventIds: selectedEventIds,
+        eventIds: effectiveEventIds,
       }),
-    [allEvents, selectedCategories, selectedUserId, selectedEventIds, academicYearStart],
+    [allEvents, selectedCategories, selectedUserId, effectiveEventIds, academicYearStart],
   );
 
   const vacations = useMemo(
@@ -299,7 +310,7 @@ export function CalendarProvider({
     selectedCategories,
     filterEventsBySelectedCategories,
     filterEventsBySelectedUser,
-    selectedEventIds,
+    selectedEventIds: effectiveEventIds,
     setSelectedEventIds,
     events: filteredEvents,
     allEvents,
