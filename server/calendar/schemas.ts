@@ -14,6 +14,7 @@ export const occurrencePayloadSchema = z
   .object({
     id: z.string().min(1),
     description: z.string().min(1),
+    label: z.string().trim().max(60).optional(),
     startDate: dateLikeString,
     endDate: dateLikeString,
     minDays: z.number().int().positive().optional(),
@@ -84,6 +85,7 @@ export async function buildEventPayloadSchema() {
 
 export const patchOccurrenceSchema = z.object({
   description: z.string().min(1).optional(),
+  label: z.string().trim().max(60).optional(),
   startDate: dateLikeString.optional(),
   endDate: dateLikeString.optional(),
 });

@@ -97,4 +97,20 @@ describe("buildExportRows", () => {
     expect(rows[0].startDate).toBe("2025-10-05T00:00:00.000Z");
     expect(rows[1].startDate).toBe("2025-10-20T00:00:00.000Z");
   });
+
+  it("exports the occurrence label (trimmed) next to the description", () => {
+    const event = makeEvent({
+      occurrences: [
+        { id: "o1", description: "Descrição", label: "  Prova  ", startDate: "2025-09-15T00:00:00.000Z", endDate: "2025-09-15T00:00:00.000Z" },
+        { id: "o2", description: "Sem etiqueta", startDate: "2025-09-16T00:00:00.000Z", endDate: "2025-09-16T00:00:00.000Z" },
+      ],
+    });
+
+    const rows = buildExportRows([event], 2025);
+
+    expect(rows.map((r) => [r.occurrenceName, r.occurrenceLabel])).toEqual([
+      ["Descrição", "Prova"],
+      ["Sem etiqueta", ""],
+    ]);
+  });
 });

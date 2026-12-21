@@ -16,13 +16,14 @@ export class NotificationService {
     const readIds = await notificationData.listReadNotificationIdsForUser(request.auth.user.id);
 
     const readSet = new Set(readIds);
-    const occurrenceIndex = new Map<string, { eventId: number; eventName: string; description: string; startDate: string }>();
+    const occurrenceIndex = new Map<string, { eventId: number; eventName: string; description: string; label?: string; startDate: string }>();
     for (const event of events) {
       for (const occurrence of event.occurrences) {
         occurrenceIndex.set(occurrence.id, {
           eventId: event.id,
           eventName: event.name,
           description: occurrence.description,
+          label: occurrence.label,
           startDate: occurrence.startDate,
         });
       }
@@ -39,6 +40,7 @@ export class NotificationService {
           eventName: match.eventName,
           occurrenceId: record.occurrenceId,
           occurrenceDescription: match.description,
+          occurrenceLabel: match.label,
           occurrenceStartDate: match.startDate,
           createdAt: record.createdAt,
           read: readSet.has(record.id),

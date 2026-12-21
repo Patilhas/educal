@@ -54,6 +54,7 @@ function toDomainEvent(row: EventWithRelations): IEvent {
         (o): IOccurrence => ({
           id: o.id,
           description: o.description,
+          label: o.label ?? undefined,
           startDate: o.startDate.toISOString(),
           endDate: o.endDate.toISOString(),
           minDays: o.minDays ?? undefined,
@@ -255,6 +256,7 @@ export class CalendarRepositoryPostgres implements ICalendarRepository {
           id: o.id,
           eventId,
           description: o.description,
+          label: o.label?.trim() || null,
           startDate: new Date(o.startDate),
           endDate: new Date(o.endDate),
           minDays: o.minDays ?? null,

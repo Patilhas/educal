@@ -491,8 +491,25 @@ export const getFilterDotColorClass = (color: TEventColor): string => {
 };
 export const getOccurrenceTitle = (
 	event: Pick<IEvent, "name">,
-	occurrence: Pick<IOccurrence, "description">,
+	occurrence: Pick<IOccurrence, "description"> & { label?: string },
 ): string => {
-	const description = occurrence.description?.trim();
-	return description ? `${description} - ${event.name}` : event.name;
+	const text = occurrence.label?.trim() || occurrence.description?.trim();
+	return text ? `${text} - ${event.name}` : event.name;
 };
+
+export interface ICalendarFilters {
+	categories: string[];
+	userId: string | "all";
+	academicYearStart: number;
+	eventIds: number[];
+}
+
+/** Empty `categories` / `eventIds` mean "no restriction". */
+export const filterCalendarEvents = (events: IEvent[], filters: ICalendarFilters): IEvent[] =>
+	events.filter(
+		(event) =>
+			event.academicYearStart === filters.academicYearStart &&
+			(filters.categories.length === 0 || filters.categories.includes(event.category)) &&
+			(filters.userId === "all" || event.user.id === filters.userId) &&
+			(filters.eventIds.length === 0 || filters.eventIds.includes(event.id)),
+	);

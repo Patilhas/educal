@@ -17,6 +17,7 @@ import { useTranslations } from "@/i18n/use-translations";
 export function FilterEvents() {
 	const {
 		selectedCategories,
+		selectedEventIds,
 		filterEventsBySelectedCategories,
 		clearFilter,
 		getEventColor,
@@ -58,7 +59,7 @@ export function FilterEvents() {
 				))}
 				<Separator className="my-2" />
 				<DropdownMenuItem
-					disabled={selectedCategories.length === 0}
+					disabled={selectedCategories.length === 0 && selectedEventIds.length === 0}
 					className="flex gap-2 cursor-pointer"
 					onClick={(e) => {
 						e.preventDefault();

@@ -12,6 +12,7 @@ import { useCalendar } from "@/features/calendar/contexts/calendar-context";
 import {
   formatTime,
   getColorClass,
+  getOccurrenceTitle,
 } from "@/features/calendar/helpers";
 import type { IEvent, IOccurrence } from "@/shared/calendar/types";
 import { EventBullet } from "@/features/calendar/views/month-view/event-bullet";
@@ -83,7 +84,9 @@ export function EventListDialog({
                 >
                   <EventBullet color={getEventColor(occurrence.event.category)} />
                   <div className="flex justify-between items-center w-full">
-                    <p className="text-sm font-medium">{occurrence.event.name}</p>
+                    <p className="text-sm font-medium">
+                      {getOccurrenceTitle(occurrence.event, occurrence.occurrence)}
+                    </p>
                     <p className="text-xs">
                       {formatTime(occurrence.occurrence.startDate, use24HourFormat)}
                     </p>

@@ -3,6 +3,7 @@ import { getAcademicYearRange, shiftDateByYears } from "@/shared/calendar/academ
 import { buildExportRows, type IExportRow } from "@/server/calendar/export/build-export-rows";
 import { validateEventRule, getRulesMetadata, minDurationRule, minDaysToNextRule } from "@/server/calendar/rules";
 import type { IRuleViolation } from "@/server/calendar/rules/types";
+import { remapOccurrenceConstraintRules } from "@/server/calendar/rules/utils/occurrence-constraints";
 import type {
   IAcademicYearMigrationResult,
   IAcademicYearRange,
@@ -81,6 +82,7 @@ export class CalendarService {
       occurrences: parsed.occurrences.map((occurrence) => ({
         id: occurrence.id,
         description: occurrence.description,
+        label: occurrence.label || undefined,
         startDate: toIsoString(occurrence.startDate),
         endDate: toIsoString(occurrence.endDate),
         minDays: occurrence.minDays,
@@ -123,6 +125,7 @@ export class CalendarService {
       occurrences: parsed.occurrences.map((occurrence) => ({
         id: occurrence.id,
         description: occurrence.description,
+        label: occurrence.label || undefined,
         startDate: toIsoString(occurrence.startDate),
         endDate: toIsoString(occurrence.endDate),
         minDays: occurrence.minDays,
@@ -215,16 +218,45 @@ export class CalendarService {
       (event) => event.academicYearStart === targetAcademicYearStart,
     );
 
-    const existingSignatures = new Set(
-      targetEvents.map((event) => this.buildEventSignature(event)),
+    const existingBySignature = new Map(
+      targetEvents.map((event) => [this.buildEventSignature(event), event]),
     );
+    const existingSignatures = new Set(existingBySignature.keys());
 
     const issues: ICalendarRuleIssue[] = [];
     let createdEvents = 0;
     let skippedEvents = 0;
 
+    // One id map for the whole batch, so occurrence rules that point at an
+    // occurrence of another migrated event keep pointing at its new copy.
+    const occurrenceIdMap = new Map(
+      sourceEvents.flatMap((event) =>
+        event.occurrences.map((o): [string, string] => [o.id, crypto.randomUUID()]),
+      ),
+    );
+
+    // Events that already exist (identical) in the target year are skipped. Rules of
+    // other events that point at them must use the occurrences that already exist
+    // there; identical events have their occurrences in the same order.
     for (const sourceEvent of sourceEvents) {
-      const migratedEvent = this.cloneEventForAcademicYear(sourceEvent, targetAcademicYearStart);
+      const signature = this.buildEventSignature(
+        this.cloneEventForAcademicYear(sourceEvent, targetAcademicYearStart),
+      );
+      const existing = existingBySignature.get(signature);
+      if (!existing || existing.occurrences.length !== sourceEvent.occurrences.length) continue;
+      sourceEvent.occurrences.forEach((occurrence, index) => {
+        occurrenceIdMap.set(occurrence.id, existing.occurrences[index].id);
+      });
+    }
+
+    const savedEvents: IEvent[] = [];
+
+    for (const sourceEvent of sourceEvents) {
+      const migratedEvent = this.cloneEventForAcademicYear(
+        sourceEvent,
+        targetAcademicYearStart,
+        occurrenceIdMap,
+      );
       const signature = this.buildEventSignature(migratedEvent);
 
       if (existingSignatures.has(signature)) {
@@ -235,7 +267,15 @@ export class CalendarService {
       const saved = await calendarData.insertEventIntoAcademicYear(migratedEvent, targetAcademicYearStart);
       existingSignatures.add(signature);
       createdEvents += 1;
-      issues.push(...this.collectEventRuleIssues(saved, targetAcademicYearStart, allEvents, updatedTargetVacations));
+      savedEvents.push(saved);
+    }
+
+    // Validate once every copy exists, so rules can see occurrences of the other copies.
+    const validationEvents = [...allEvents, ...savedEvents];
+    for (const saved of savedEvents) {
+      issues.push(
+        ...this.collectEventRuleIssues(saved, targetAcademicYearStart, validationEvents, updatedTargetVacations),
+      );
     }
 
     return {
@@ -308,7 +348,7 @@ export class CalendarService {
   ): Promise<IEvent> {
     const parsed = patchOccurrenceSchema.parse(payload);
 
-    if (!parsed.startDate && !parsed.endDate && !parsed.description) {
+    if (!parsed.startDate && !parsed.endDate && !parsed.description && parsed.label === undefined) {
       throw new DomainError(
         "VALIDATION_ERROR",
         400,
@@ -329,6 +369,7 @@ export class CalendarService {
     const nextOccurrence: IOccurrence = {
       ...occurrence,
       description: parsed.description ?? occurrence.description,
+      label: parsed.label === undefined ? occurrence.label : parsed.label || undefined,
       startDate: toIsoString(parsed.startDate ?? occurrence.startDate),
       endDate: toIsoString(parsed.endDate ?? occurrence.endDate),
     };
@@ -356,15 +397,24 @@ export class CalendarService {
     return saved;
   }
 
-  private cloneEventForAcademicYear(event: IEvent, academicYearStart: number): IEvent {
+  private cloneEventForAcademicYear(
+    event: IEvent,
+    academicYearStart: number,
+    sharedIdMap?: Map<string, string>,
+  ): IEvent {
     const delta = academicYearStart - event.academicYearStart;
+    const idMap =
+      sharedIdMap ?? new Map(event.occurrences.map((o): [string, string] => [o.id, crypto.randomUUID()]));
+    const remap = (id: string) => idMap.get(id) ?? id;
     return {
       ...structuredClone(event),
       id: 0,
       academicYearStart,
+      rules: remapOccurrenceConstraintRules(event.rules, idMap),
       occurrences: event.occurrences.map((occurrence) => ({
-        id: crypto.randomUUID(),
+        id: remap(occurrence.id),
         description: occurrence.description,
+        label: occurrence.label,
         startDate: shiftDateByYears(occurrence.startDate, delta),
         endDate: shiftDateByYears(occurrence.endDate, delta),
         minDays: occurrence.minDays,
@@ -386,6 +436,7 @@ export class CalendarService {
       userId: event.user.id,
       occurrences: event.occurrences.map((occurrence) => ({
         description: occurrence.description,
+        label: occurrence.label ?? null,
         startDate: occurrence.startDate,
         endDate: occurrence.endDate,
       })),
@@ -407,6 +458,7 @@ export class CalendarService {
           eventName: event.name,
           occurrenceId: occurrence.id,
           occurrenceDescription: occurrence.description,
+          occurrenceLabel: occurrence.label,
           academicYearStart,
           date: v.date,
           ruleType,

@@ -107,9 +107,9 @@ export default function CalendarYearView({ singleDayOccurrences, multiDayOccurre
                               {dayOccurrences.length <= 2 ? (
                                 dayOccurrences
                                   .slice(0, 2)
-                                  .map(({ event }) => (
+                                  .map(({ event, occurrence }) => (
                                     <EventBullet
-                                      key={event.id}
+                                      key={occurrence.id}
                                       color={getEventColor(event.category)}
                                       className="size-1.5"
                                     />

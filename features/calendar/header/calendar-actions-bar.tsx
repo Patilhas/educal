@@ -12,6 +12,7 @@ import { useCalendar } from "@/features/calendar/contexts/calendar-context";
 import { useTranslations } from "@/i18n/use-translations";
 import AddEditEventDialog from "@/features/calendar/dialogs/add-edit-event-dialog";
 import { AcademicYearTools } from "@/features/calendar/header/academic-year-tools";
+import { EventsFilter } from "@/features/calendar/header/events-filter";
 import { FilterEvents } from "@/features/calendar/header/filter";
 import { UserSelect } from "@/features/calendar/header/user-select";
 import Settings from "@/features/calendar/settings/settings";
@@ -32,6 +33,7 @@ export function CalendarActionsBar() {
       >
         <div className="flex flex-wrap items-center gap-2">
           <FilterEvents />
+          <EventsFilter />
           <Views />
         </div>
 

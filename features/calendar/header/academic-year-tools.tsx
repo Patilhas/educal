@@ -223,7 +223,7 @@ export function AcademicYearTools() {
                           {t(`calendar.rules.${issue.ruleType}.messages.${issue.messageKey}` as never, issue.messageParams)}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {t("calendar.academicYearTools.issues.occurrence")} {issue.occurrenceDescription || "-"}
+                          {t("calendar.academicYearTools.issues.occurrence")} {issue.occurrenceLabel?.trim() || issue.occurrenceDescription || "-"}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {t("calendar.academicYearTools.issues.date")} {new Date(issue.date).toLocaleString("pt-PT")}
