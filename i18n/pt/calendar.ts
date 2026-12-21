@@ -9,6 +9,13 @@ export const calendar = {
   filters: {
     clearFilter: "Limpar Filtro",
     filterEventsTitle: "Filtrar eventos",
+    eventsFilter: {
+      button: "Eventos",
+      buttonActive: "Eventos ({count})",
+      search: "Pesquisar evento...",
+      empty: "Nenhum evento encontrado.",
+      clear: "Mostrar todos",
+    },
   },
   settings: {
     title: "Definições do Calendário",
@@ -22,6 +29,7 @@ export const calendar = {
   views: {
     agenda: {
       noEvents: "Nenhum resultado encontrado.",
+      noEventsFiltered: "Nenhum resultado com os filtros ativos.",
       searchPlaceholder: "Escreve um comando ou pesquisa...",
       noEventsDesc: "Relaxa, não há nada planeado neste período.",
     },
@@ -63,6 +71,7 @@ export const calendar = {
         objective: "Objetivo",
         objectivePlaceholder: "Descreva o objetivo do evento",
         academicYear: "Ano letivo",
+        academicYearOutOfRange: "As datas das ocorrências não cabem num único ano letivo.",
         category: "Categoria",
         categoryPlaceholder: "Selecione a categoria",
         classification: "Classificação",
@@ -78,6 +87,8 @@ export const calendar = {
         title: "Ocorrências",
         add: "Adicionar ocorrência",
         occurrenceLabel: "Ocorrência",
+        label: "Etiqueta",
+        labelPlaceholder: "Texto curto apresentado no calendário",
         description: "Descrição",
         descriptionPlaceholder: "Descreva esta ocorrência",
         startDate: "Data de início",
@@ -100,6 +111,24 @@ export const calendar = {
           selected: "{count} evento(s) selecionado(s)",
           search: "Pesquisar evento...",
           empty: "Nenhum evento encontrado.",
+        },
+        occurrenceConstraintList: {
+          source: "Esta ocorrência",
+          sourcePlaceholder: "Selecionar ocorrência etiquetada",
+          noLabels: "Etiqueta primeiro as ocorrências deste evento para criar restrições.",
+          targets: "Não pode sobrepor-se a:",
+          targetsGap: "Tem de ficar afastada de:",
+          pick: "Selecionar ocorrências",
+          search: "Pesquisar etiqueta ou evento...",
+          thisEvent: "Este evento",
+          empty: "Nenhuma ocorrência etiquetada.",
+          missing: "Ocorrência removida",
+          sourceMissing: "Esta ocorrência já não existe ou perdeu a etiqueta. Escolha outra.",
+          removeMissing: "Remover ocorrências inexistentes",
+          removeTarget: "Remover ocorrência",
+          incomplete:
+            "Linhas sem ocorrência ou sem alvos não são guardadas. Uma regra sem restrições completas também não é guardada.",
+          add: "Adicionar restrição",
         },
         eventConstraintList: {
           add: "Adicionar evento",

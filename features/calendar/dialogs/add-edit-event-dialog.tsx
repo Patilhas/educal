@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { pruneOccurrenceConstraintRules } from "@/shared/calendar/rules/occurrence-constraints";
 import { useCalendar } from "@/features/calendar/contexts/calendar-context";
 import { EventMultiSelect } from "@/features/calendar/components/event-multi-select";
 import { EventConstraintList } from "@/features/calendar/components/event-constraint-list";
@@ -35,6 +36,8 @@ import type { EventGapConstraint } from "@/features/calendar/components/event-co
 import { useDisclosure } from "@/features/calendar/hooks";
 import type { IEvent } from "@/shared/calendar/types";
 import { getAcademicYearLabel, getAcademicYearOptions, getAcademicYearRange } from "@/shared/calendar/academic-year";
+import { OccurrenceConstraintList } from "@/features/calendar/components/occurrence-constraint-list";
+import type { IOccurrenceConstraint } from "@/shared/calendar/rules/types";
 import { computeDefaultConfig } from "@/shared/calendar/rules";
 import { createEventSchema, type TEventFormData } from "@/features/calendar/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -61,6 +64,16 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
     () => allEvents.filter((e) => e.academicYearStart === academicYearStart),
     [allEvents, academicYearStart],
   );
+  const knownLabels = useMemo(() => {
+    const labels = new Set<string>();
+    for (const e of yearEvents) {
+      for (const o of e.occurrences) {
+        const label = o.label?.trim();
+        if (label) labels.add(label);
+      }
+    }
+    return [...labels].sort((a, b) => a.localeCompare(b));
+  }, [yearEvents]);
   const isEditing = !!event;
   const eventSchema = useMemo(() => createEventSchema(t), [t]);
 
@@ -85,6 +98,12 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
   });
 
   const watchedOccurrences = useWatch({ control: form.control, name: "occurrences" });
+  const watchedYear = useWatch({ control: form.control, name: "academicYearStart" });
+  // The target picker lists the events of the year chosen in the form, not of the calendar.
+  const formYearEvents = useMemo(
+    () => allEvents.filter((e) => e.academicYearStart === (watchedYear ?? academicYearStart)),
+    [allEvents, watchedYear, academicYearStart],
+  );
 
   const eligibleAcademicYearOptions = useMemo(() => {
     const occurrenceDates = (watchedOccurrences ?? [])
@@ -120,6 +139,18 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eligibleAcademicYearOptions]);
+
+  const ownLabelledOccurrences = useMemo(
+    () =>
+      (watchedOccurrences ?? [])
+        .filter((o) => o.label?.trim())
+        .map((o) => ({
+          id: o.id,
+          label: o.label!.trim(),
+          startDate: o.startDate instanceof Date ? o.startDate.toISOString() : undefined,
+        })),
+    [watchedOccurrences],
+  );
 
   const activeRules = useWatch({ control: form.control, name: "rules" }) ?? [];
   const availableRuleDefs = eventEnums.rules.filter(
@@ -167,6 +198,16 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
 
       const formattedEvent: IEvent = formatEventFromForm({ values, isEditing, event, defaultUser });
 
+      // Drop constraints that point at occurrences that no longer exist or lost their label.
+      const labelled = (o: { id: string; label?: string }) => !!o.label?.trim();
+      const ownLabelledIds = new Set(formattedEvent.occurrences.filter(labelled).map((o) => o.id));
+      const targetIds = new Set(ownLabelledIds);
+      for (const e of allEvents) {
+        if (e.id === event?.id) continue;
+        for (const o of e.occurrences) if (labelled(o)) targetIds.add(o.id);
+      }
+      formattedEvent.rules = pruneOccurrenceConstraintRules(formattedEvent.rules, ownLabelledIds, targetIds);
+
       if (isEditing) {
         await updateEvent(formattedEvent);
         toast.success(t("calendar.messages.updateSuccess"));
@@ -211,7 +252,7 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                 {t("common.actions.cancel")}
               </Button>
             </ModalClose>
-            <Button form="event-form" type="submit" size="sm">
+            <Button form="event-form" type="submit" size="sm" disabled={form.formState.isSubmitting}>
               {isEditing
                 ? t("calendar.dialogs.addEditEvent.submitEdit")
                 : t("calendar.dialogs.addEditEvent.submitAdd")}
@@ -270,11 +311,18 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                 )}
               />
 
-              <div className="grid gap-4 grid-cols-2">
+              <div className="grid items-start gap-4 grid-cols-2">
                 <FormField
                   control={form.control}
                   name="academicYearStart"
-                  render={({ field }) => (
+                  render={({ field }) => {
+                    // Keep the saved year visible even when no academic year fits all
+                    // occurrences (e.g. dates that start before September).
+                    const yearOptions = eligibleAcademicYearOptions.includes(field.value)
+                      ? eligibleAcademicYearOptions
+                      : [field.value, ...eligibleAcademicYearOptions];
+                    const outOfRange = eligibleAcademicYearOptions.length === 0;
+                    return (
                     <FormItem>
                       <FormLabel className="required">{t("calendar.dialogs.addEditEvent.fields.academicYear")}</FormLabel>
                       <FormControl>
@@ -286,7 +334,7 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {eligibleAcademicYearOptions.map((year) => (
+                            {yearOptions.map((year) => (
                               <SelectItem value={String(year)} key={year}>
                                 {getAcademicYearLabel(year)}
                               </SelectItem>
@@ -294,9 +342,15 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                           </SelectContent>
                         </Select>
                       </FormControl>
+                      {outOfRange && (
+                        <p className="text-xs text-amber-600 dark:text-amber-500">
+                          {t("calendar.dialogs.addEditEvent.fields.academicYearOutOfRange")}
+                        </p>
+                      )}
                       <FormMessage />
                     </FormItem>
-                  )}
+                    );
+                  }}
                 />
 
                 <FormField
@@ -508,6 +562,23 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                                 );
                               }
 
+                              if (fieldDef.type === "occurrence-constraints" || fieldDef.type === "occurrence-gap-constraints") {
+                                const constraints = (rule.config[fieldDef.id] as IOccurrenceConstraint[] | undefined) ?? [];
+                                return (
+                                  <div key={fieldDef.id} className="w-full space-y-1.5">
+                                    <span className="text-xs">{label}</span>
+                                    <OccurrenceConstraintList
+                                      value={constraints}
+                                      onChange={(c) => updateRuleConfig(index, fieldDef.id, c)}
+                                      ownOccurrences={ownLabelledOccurrences}
+                                      events={formYearEvents}
+                                      currentEventId={event?.id}
+                                      withDays={fieldDef.type === "occurrence-gap-constraints"}
+                                    />
+                                  </div>
+                                );
+                              }
+
                               if (fieldDef.type === "event-constraints") {
                                 const constraints = (rule.config[fieldDef.id] as EventGapConstraint[] | undefined) ?? [];
                                 return (
@@ -552,6 +623,7 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                     append({
                       id: crypto.randomUUID(),
                       description: "",
+                      label: "",
                       startDate: initialDates.startDate,
                       endDate: initialDates.endDate,
                     })
@@ -560,6 +632,12 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                   {t("calendar.dialogs.addEditEvent.occurrences.add")}
                 </Button>
               </div>
+
+              <datalist id="occurrence-label-suggestions">
+                {knownLabels.map((label) => (
+                  <option key={label} value={label} />
+                ))}
+              </datalist>
 
               <div className="grid gap-3 lg:grid-cols-2">
                 {fields.map((occurrence, index) => (
@@ -578,6 +656,27 @@ export default function AddEditEventDialog({ children, startDate, startTime, eve
                         {t("common.actions.remove")}
                       </Button>
                     </div>
+
+                    <FormField
+                      control={form.control}
+                      name={`occurrences.${index}.label`}
+                      render={({ field, fieldState }) => (
+                        <FormItem>
+                          <FormLabel>{t("calendar.dialogs.addEditEvent.occurrences.label")}</FormLabel>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              value={field.value ?? ""}
+                              list="occurrence-label-suggestions"
+                              maxLength={60}
+                              placeholder={t("calendar.dialogs.addEditEvent.occurrences.labelPlaceholder")}
+                              className={fieldState.invalid ? "border-red-500" : ""}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
                     <FormField
                       control={form.control}

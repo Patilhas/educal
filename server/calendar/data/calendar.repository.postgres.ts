@@ -49,11 +49,20 @@ function toDomainEvent(row: EventWithRelations): IEvent {
     rules: row.rules.map((r): IEventRule => ({ type: r.type, config: r.config })),
     occurrences: row.occurrences
       .slice()
-      .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())
+      // Total order, so occurrences with the same start keep a stable position.
+      .sort(
+        (a, b) =>
+          a.startDate.getTime() - b.startDate.getTime() ||
+          a.endDate.getTime() - b.endDate.getTime() ||
+          a.description.localeCompare(b.description) ||
+          (a.label ?? "").localeCompare(b.label ?? "") ||
+          a.id.localeCompare(b.id),
+      )
       .map(
         (o): IOccurrence => ({
           id: o.id,
           description: o.description,
+          label: o.label ?? undefined,
           startDate: o.startDate.toISOString(),
           endDate: o.endDate.toISOString(),
           minDays: o.minDays ?? undefined,
@@ -78,6 +87,9 @@ function toDomainVacation(row: typeof vacationPeriods.$inferSelect): IVacationPe
     endDate: row.endDate.toISOString(),
   };
 }
+
+/** Arbitrary application-wide key for the advisory lock that serialises event id allocation. */
+const EVENT_ID_LOCK = 7_301_001;
 
 export class CalendarRepositoryPostgres implements ICalendarRepository {
   async listCategories(): Promise<ICategory[]> {
@@ -239,6 +251,8 @@ export class CalendarRepositoryPostgres implements ICalendarRepository {
   }
 
   private async nextEventId(tx: DbTransaction): Promise<number> {
+    // Two concurrent creates must not read the same max(id): serialise id allocation per transaction.
+    await tx.execute(sql`select pg_advisory_xact_lock(${EVENT_ID_LOCK})`);
     const [row] = await tx.select({ maxId: sql<number>`coalesce(max(${events.id}), 0)` }).from(events);
     return (row?.maxId ?? 0) + 1;
   }
@@ -255,6 +269,7 @@ export class CalendarRepositoryPostgres implements ICalendarRepository {
           id: o.id,
           eventId,
           description: o.description,
+          label: o.label?.trim() || null,
           startDate: new Date(o.startDate),
           endDate: new Date(o.endDate),
           minDays: o.minDays ?? null,

@@ -116,7 +116,7 @@ export function NotificationBell() {
                   >
                     <p>{notification.eventName}</p>
                     <p className="text-xs text-muted-foreground">
-                      {notification.occurrenceDescription} —{" "}
+                      {notification.occurrenceLabel?.trim() || notification.occurrenceDescription} —{" "}
                       {new Date(notification.occurrenceStartDate).toLocaleDateString("pt-PT")}
                     </p>
                   </button>

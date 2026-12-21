@@ -77,6 +77,7 @@ async function main(): Promise<void> {
               id: o.id,
               eventId: event.id,
               description: o.description,
+              label: o.label ?? null,
               startDate: new Date(o.startDate),
               endDate: new Date(o.endDate),
               minDays: o.minDays ?? null,

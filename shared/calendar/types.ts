@@ -26,6 +26,7 @@ export interface IResponsible {
 export interface IOccurrence {
   id: string;
   description: string;
+  label?: string;
   startDate: string;
   endDate: string;
   minDays?: number;
@@ -66,6 +67,7 @@ export interface ICalendarRuleIssue {
   eventName: string;
   occurrenceId: string;
   occurrenceDescription: string;
+  occurrenceLabel?: string;
   academicYearStart: number;
   date: string;
   ruleType: string;

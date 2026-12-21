@@ -1,6 +1,25 @@
+export interface IOccurrenceConstraintTarget {
+  occurrenceId: string;
+  /** Only used by the minimum-gap rule. */
+  minWorkingDays?: number;
+}
+
+/** "This occurrence must not overlap / get closer than N working days to these ones." */
+export interface IOccurrenceConstraint {
+  occurrenceId: string;
+  targets: IOccurrenceConstraintTarget[];
+}
+
 export interface IRuleFieldDefinition {
   id: string;
-  type: "checkbox" | "select" | "number" | "event-multiselect" | "event-constraints";
+  type:
+    | "checkbox"
+    | "select"
+    | "number"
+    | "event-multiselect"
+    | "event-constraints"
+    | "occurrence-constraints"
+    | "occurrence-gap-constraints";
   defaultValue: unknown;
 }
 

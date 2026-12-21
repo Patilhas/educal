@@ -3,6 +3,11 @@ import { getAcademicYearRange, shiftDateByYears } from "@/shared/calendar/academ
 import { buildExportRows, type IExportRow } from "@/server/calendar/export/build-export-rows";
 import { validateEventRule, getRulesMetadata, minDurationRule, minDaysToNextRule } from "@/server/calendar/rules";
 import type { IRuleViolation } from "@/server/calendar/rules/types";
+import { remapOccurrenceConstraintRules } from "@/server/calendar/rules/utils/occurrence-constraints";
+import {
+  isOccurrenceConstraintRule,
+  pruneOccurrenceConstraintRules,
+} from "@/shared/calendar/rules/occurrence-constraints";
 import type {
   IAcademicYearMigrationResult,
   IAcademicYearRange,
@@ -10,6 +15,7 @@ import type {
   ICalendarRuleIssue,
   IEvent,
   IVacationPeriod,
+  IEventRule,
   IOccurrence,
 } from "@/shared/calendar/types";
 import {
@@ -81,6 +87,7 @@ export class CalendarService {
       occurrences: parsed.occurrences.map((occurrence) => ({
         id: occurrence.id,
         description: occurrence.description,
+        label: occurrence.label || undefined,
         startDate: toIsoString(occurrence.startDate),
         endDate: toIsoString(occurrence.endDate),
         minDays: occurrence.minDays,
@@ -89,8 +96,42 @@ export class CalendarService {
       })),
       user: request.auth.user,
     };
+    newEvent.rules = await this.pruneOccurrenceRules(newEvent.rules, newEvent.occurrences);
 
-    return calendarData.insertEventIntoAcademicYear(newEvent, academicYearStart);
+    try {
+      return await calendarData.insertEventIntoAcademicYear(newEvent, academicYearStart);
+    } catch (error) {
+      throw this.mapPersistenceError(error);
+    }
+  }
+
+  /**
+   * Occurrence-constraint rules may only start from an occurrence of this same event and point
+   * at occurrences that exist. Anything else (stale ids, blank rows, rules left empty) is dropped.
+   */
+  private async pruneOccurrenceRules(
+    rules: IEventRule[],
+    occurrences: IOccurrence[],
+    selfEventId?: number,
+  ): Promise<IEventRule[]> {
+    if (!rules.some((rule) => isOccurrenceConstraintRule(rule.type))) return rules;
+    const ownIds = new Set(occurrences.map((o) => o.id));
+    const targetIds = new Set(ownIds);
+    for (const other of await calendarData.listEvents()) {
+      if (other.id === selfEventId) continue;
+      for (const o of other.occurrences) targetIds.add(o.id);
+    }
+    return pruneOccurrenceConstraintRules(rules, ownIds, targetIds);
+  }
+
+  /** A repeated request (double click) hits a primary key: report it as a conflict, not a 500. */
+  private mapPersistenceError(error: unknown): unknown {
+    const code =
+      (error as { code?: string })?.code ?? (error as { cause?: { code?: string } })?.cause?.code;
+    if (code === "23505") {
+      return new DomainError("CONFLICT", 409, "O evento já foi guardado (pedido duplicado)");
+    }
+    return error;
   }
 
   async updateEvent(_request: IRequestWithAuth, eventId: number, payload: unknown): Promise<IEvent> {
@@ -123,6 +164,7 @@ export class CalendarService {
       occurrences: parsed.occurrences.map((occurrence) => ({
         id: occurrence.id,
         description: occurrence.description,
+        label: occurrence.label || undefined,
         startDate: toIsoString(occurrence.startDate),
         endDate: toIsoString(occurrence.endDate),
         minDays: occurrence.minDays,
@@ -131,6 +173,11 @@ export class CalendarService {
       })),
       user: existing.user,
     };
+    updatedEvent.rules = await this.pruneOccurrenceRules(
+      updatedEvent.rules,
+      updatedEvent.occurrences,
+      eventId,
+    );
 
     // If academic year changed, remove from old and insert into new academic year
     if (existing.academicYearStart !== targetAcademicYearStart) {
@@ -138,11 +185,19 @@ export class CalendarService {
       const deleted = await calendarData.deleteEvent(eventId);
       if (!deleted) throw new DomainError("NOT_FOUND", 404, "Evento não encontrado");
 
-      const inserted = await calendarData.insertEventIntoAcademicYear(updatedEvent, targetAcademicYearStart);
-      return inserted as IEvent;
+      try {
+        const inserted = await calendarData.insertEventIntoAcademicYear(updatedEvent, targetAcademicYearStart);
+        return inserted as IEvent;
+      } catch (error) {
+        throw this.mapPersistenceError(error);
+      }
     }
 
-    const saved = await calendarData.replaceEvent(eventId, updatedEvent);
+    const saved = await calendarData
+      .replaceEvent(eventId, updatedEvent)
+      .catch((error: unknown) => {
+        throw this.mapPersistenceError(error);
+      });
     if (!saved) {
       throw new DomainError("NOT_FOUND", 404, "Evento não encontrado");
     }
@@ -215,16 +270,57 @@ export class CalendarService {
       (event) => event.academicYearStart === targetAcademicYearStart,
     );
 
-    const existingSignatures = new Set(
-      targetEvents.map((event) => this.buildEventSignature(event)),
+    const existingBySignature = new Map(
+      targetEvents.map((event) => [this.buildEventSignature(event), event]),
     );
+    const existingSignatures = new Set(existingBySignature.keys());
 
     const issues: ICalendarRuleIssue[] = [];
     let createdEvents = 0;
     let skippedEvents = 0;
 
+    // One id map for the whole batch, so occurrence rules that point at an
+    // occurrence of another migrated event keep pointing at its new copy.
+    const occurrenceIdMap = new Map(
+      sourceEvents.flatMap((event) =>
+        event.occurrences.map((o): [string, string] => [o.id, crypto.randomUUID()]),
+      ),
+    );
+
+    // Events that already exist (identical) in the target year, or that repeat an earlier
+    // source event of this batch, are skipped. Rules of other events that point at their
+    // occurrences must use the occurrences that will exist; identical events have their
+    // occurrences in the same order.
+    const firstBySignature = new Map<string, IEvent>();
     for (const sourceEvent of sourceEvents) {
-      const migratedEvent = this.cloneEventForAcademicYear(sourceEvent, targetAcademicYearStart);
+      const signature = this.buildEventSignature(
+        this.cloneEventForAcademicYear(sourceEvent, targetAcademicYearStart),
+      );
+      const existing = existingBySignature.get(signature);
+      if (existing && existing.occurrences.length === sourceEvent.occurrences.length) {
+        sourceEvent.occurrences.forEach((occurrence, index) => {
+          occurrenceIdMap.set(occurrence.id, existing.occurrences[index].id);
+        });
+        continue;
+      }
+      const first = firstBySignature.get(signature);
+      if (first && first.occurrences.length === sourceEvent.occurrences.length) {
+        sourceEvent.occurrences.forEach((occurrence, index) => {
+          occurrenceIdMap.set(occurrence.id, occurrenceIdMap.get(first.occurrences[index].id)!);
+        });
+      } else {
+        firstBySignature.set(signature, sourceEvent);
+      }
+    }
+
+    const savedEvents: IEvent[] = [];
+
+    for (const sourceEvent of sourceEvents) {
+      const migratedEvent = this.cloneEventForAcademicYear(
+        sourceEvent,
+        targetAcademicYearStart,
+        occurrenceIdMap,
+      );
       const signature = this.buildEventSignature(migratedEvent);
 
       if (existingSignatures.has(signature)) {
@@ -235,7 +331,15 @@ export class CalendarService {
       const saved = await calendarData.insertEventIntoAcademicYear(migratedEvent, targetAcademicYearStart);
       existingSignatures.add(signature);
       createdEvents += 1;
-      issues.push(...this.collectEventRuleIssues(saved, targetAcademicYearStart, allEvents, updatedTargetVacations));
+      savedEvents.push(saved);
+    }
+
+    // Validate once every copy exists, so rules can see occurrences of the other copies.
+    const validationEvents = [...allEvents, ...savedEvents];
+    for (const saved of savedEvents) {
+      issues.push(
+        ...this.collectEventRuleIssues(saved, targetAcademicYearStart, validationEvents, updatedTargetVacations),
+      );
     }
 
     return {
@@ -308,7 +412,7 @@ export class CalendarService {
   ): Promise<IEvent> {
     const parsed = patchOccurrenceSchema.parse(payload);
 
-    if (!parsed.startDate && !parsed.endDate && !parsed.description) {
+    if (!parsed.startDate && !parsed.endDate && !parsed.description && parsed.label === undefined) {
       throw new DomainError(
         "VALIDATION_ERROR",
         400,
@@ -329,6 +433,7 @@ export class CalendarService {
     const nextOccurrence: IOccurrence = {
       ...occurrence,
       description: parsed.description ?? occurrence.description,
+      label: parsed.label === undefined ? occurrence.label : parsed.label || undefined,
       startDate: toIsoString(parsed.startDate ?? occurrence.startDate),
       endDate: toIsoString(parsed.endDate ?? occurrence.endDate),
     };
@@ -356,15 +461,24 @@ export class CalendarService {
     return saved;
   }
 
-  private cloneEventForAcademicYear(event: IEvent, academicYearStart: number): IEvent {
+  private cloneEventForAcademicYear(
+    event: IEvent,
+    academicYearStart: number,
+    sharedIdMap?: Map<string, string>,
+  ): IEvent {
     const delta = academicYearStart - event.academicYearStart;
+    const idMap =
+      sharedIdMap ?? new Map(event.occurrences.map((o): [string, string] => [o.id, crypto.randomUUID()]));
+    const remap = (id: string) => idMap.get(id) ?? id;
     return {
       ...structuredClone(event),
       id: 0,
       academicYearStart,
+      rules: remapOccurrenceConstraintRules(event.rules, idMap),
       occurrences: event.occurrences.map((occurrence) => ({
-        id: crypto.randomUUID(),
+        id: remap(occurrence.id),
         description: occurrence.description,
+        label: occurrence.label,
         startDate: shiftDateByYears(occurrence.startDate, delta),
         endDate: shiftDateByYears(occurrence.endDate, delta),
         minDays: occurrence.minDays,
@@ -386,6 +500,7 @@ export class CalendarService {
       userId: event.user.id,
       occurrences: event.occurrences.map((occurrence) => ({
         description: occurrence.description,
+        label: occurrence.label ?? null,
         startDate: occurrence.startDate,
         endDate: occurrence.endDate,
       })),
@@ -407,6 +522,7 @@ export class CalendarService {
           eventName: event.name,
           occurrenceId: occurrence.id,
           occurrenceDescription: occurrence.description,
+          occurrenceLabel: occurrence.label,
           academicYearStart,
           date: v.date,
           ruleType,

@@ -17,6 +17,7 @@ import AddEditEventDialog from "@/features/calendar/dialogs/add-edit-event-dialo
 import DeleteEventDialog from "@/features/calendar/dialogs/delete-event-dialog";
 import { formatTime, getEventCategoryLabel } from "@/features/calendar/helpers";
 import type { IEvent, IOccurrence } from "@/shared/calendar/types";
+import type { IOccurrenceConstraint } from "@/shared/calendar/rules/types";
 import type { EventGapConstraint } from "@/features/calendar/components/event-constraint-list";
 import { useTranslations } from "@/i18n/use-translations";
 
@@ -190,6 +191,37 @@ export default function EventDetailsDialog({ event, occurrence, children, open, 
                             );
                           }
 
+                          if (fieldDef.type === "occurrence-constraints" || fieldDef.type === "occurrence-gap-constraints") {
+                            const constraints = (rule.config[fieldDef.id] as IOccurrenceConstraint[] | undefined) ?? [];
+                            if (constraints.length === 0) return null;
+                            const nameOf = (id: string) => {
+                              for (const ev of [event, ...yearEvents]) {
+                                const o = ev.occurrences.find((x) => x.id === id);
+                                if (o) return `${o.label?.trim() || o.description}${ev.id === event.id ? "" : ` · ${ev.name}`}`;
+                              }
+                              return "—";
+                            };
+                            return (
+                              <div key={fieldDef.id} className="space-y-1">
+                                <span className="text-xs text-muted-foreground">{label}</span>
+                                <div className="space-y-1">
+                                  {constraints.map((c, i) => (
+                                    <div key={i} className="flex flex-wrap items-center gap-1 text-xs">
+                                      <Badge variant="secondary" className="font-normal">{nameOf(c.occurrenceId)}</Badge>
+                                      <span className="text-muted-foreground">≠</span>
+                                      {c.targets.map((tg) => (
+                                        <Badge key={tg.occurrenceId} variant="outline" className="font-normal">
+                                          {nameOf(tg.occurrenceId)}
+                                          {tg.minWorkingDays ? ` · ${tg.minWorkingDays} ${t("calendar.dialogs.addEditEvent.rules.eventConstraintList.daysLabel")}` : ""}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          }
+
                           const active = Boolean(rule.config[fieldDef.id] ?? fieldDef.defaultValue);
                           return (
                             <span
@@ -229,6 +261,9 @@ export default function EventDetailsDialog({ event, occurrence, children, open, 
                       <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70">
                         {t("calendar.dialogs.eventDetails.fields.occurrenceLabel")} {index + 1}
                       </p>
+                      {occ.label?.trim() && (
+                        <p className="text-sm font-semibold">{occ.label}</p>
+                      )}
                       <p className="text-sm leading-relaxed">{occ.description}</p>
                       <p className="text-xs text-muted-foreground font-mono">
                         {format(parseISO(occ.startDate), "dd/MM/yyyy HH:mm")} –{" "}

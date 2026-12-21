@@ -16,6 +16,7 @@ export const createEventSchema = (t: Translator) => {
       description: z
         .string()
         .min(1, t("calendar.dialogs.addEditEvent.validations.occurrenceDescriptionRequired")),
+      label: z.string().max(60).optional(),
       startDate: z.date(t("calendar.dialogs.addEditEvent.validations.occurrenceStartDateRequired")),
       endDate: z.date(t("calendar.dialogs.addEditEvent.validations.occurrenceEndDateRequired")),
       minDays: optionalPositiveNumber,

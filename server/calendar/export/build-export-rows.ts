@@ -3,6 +3,7 @@ import type { IEvent } from "@/shared/calendar/types";
 
 export interface IExportRow {
   occurrenceName: string;
+  occurrenceLabel: string;
   eventName: string;
   category: string;
   classification: string;
@@ -21,6 +22,7 @@ export const buildExportRows = (events: IEvent[], academicYearStart: number): IE
     for (const occurrence of event.occurrences) {
       rows.push({
         occurrenceName: occurrence.description,
+        occurrenceLabel: occurrence.label?.trim() ?? "",
         eventName: event.name,
         category: event.category,
         classification: event.classification,

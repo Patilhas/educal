@@ -1,6 +1,7 @@
 import { addMinutes, format, set } from "date-fns";
 import type { IEvent } from "@/shared/calendar/types";
 import type { TEventFormData } from "@/features/calendar/schemas";
+import { sanitizeOccurrenceConstraintRules } from "@/shared/calendar/rules/occurrence-constraints";
 
 interface InitialDateParams {
   event?: IEvent;
@@ -72,6 +73,7 @@ export const getEventFormDefaults = (
       event?.occurrences?.map((occurrence) => ({
         id: occurrence.id,
         description: occurrence.description,
+        label: occurrence.label ?? "",
         startDate: new Date(occurrence.startDate),
         endDate: new Date(occurrence.endDate),
         minDays: occurrence.minDays,
@@ -81,6 +83,7 @@ export const getEventFormDefaults = (
         {
           id: crypto.randomUUID(),
           description: "",
+          label: "",
           startDate: initialDates.startDate,
           endDate: initialDates.endDate,
         },
@@ -117,10 +120,11 @@ export const formatEventFromForm = ({
     status: values.status,
     responsible: values.responsible,
     notifyDaysBefore: values.notifyDaysBefore,
-    rules: values.rules,
+    rules: sanitizeOccurrenceConstraintRules(values.rules),
     occurrences: sortedOccurrences.map((occurrence) => ({
       id: occurrence.id,
       description: occurrence.description,
+      label: occurrence.label?.trim() || undefined,
       startDate: format(occurrence.startDate, "yyyy-MM-dd'T'HH:mm:ss"),
       endDate: format(occurrence.endDate, "yyyy-MM-dd'T'HH:mm:ss"),
       minDays: occurrence.minDays,

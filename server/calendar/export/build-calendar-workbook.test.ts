@@ -31,15 +31,16 @@ describe("buildCalendarWorkbook", () => {
     const sheet = workbook.worksheets[0];
     const headerValues = sheet.getRow(1).values as unknown[];
     // ExcelJS row.values is 1-indexed with a leading undefined at index 0
-    expect(headerValues.slice(1, 7)).toEqual([
+    expect(headerValues.slice(1, 8)).toEqual([
       "Evento",
       "Ocorrência",
+      "Etiqueta",
       "Categoria",
       "Classificação",
       "Estado",
       "Responsável",
     ]);
-    expect(headerValues.slice(7)).toEqual([
+    expect(headerValues.slice(8)).toEqual([
       "Jan/25", "Fev/25", "Mar/25", "Abr/25", "Mai/25", "Jun/25", "Jul/25", "Ago/25", "Set/25", "Out/25", "Nov/25", "Dez/25",
       "Jan/26", "Fev/26", "Mar/26", "Abr/26", "Mai/26", "Jun/26", "Jul/26", "Ago/26",
     ]);
@@ -49,6 +50,7 @@ describe("buildCalendarWorkbook", () => {
     const rows: IExportRow[] = [
       {
         occurrenceName: "1º período",
+        occurrenceLabel: "P1",
         eventName: "Reunião de Pais",
         category: "TFM",
         classification: "PLANEAMENTO",
@@ -59,6 +61,7 @@ describe("buildCalendarWorkbook", () => {
       },
       {
         occurrenceName: "",
+        occurrenceLabel: "",
         eventName: "Exame de Recurso",
         category: "TFM",
         classification: "EXECUCAO",
@@ -75,23 +78,24 @@ describe("buildCalendarWorkbook", () => {
     const decRow = sheet.getRow(2).values as unknown[];
     const nextJanRow = sheet.getRow(3).values as unknown[];
 
-    expect(decRow.slice(1, 7)).toEqual([
+    expect(decRow.slice(1, 8)).toEqual([
       "Reunião de Pais",
       "1º período",
+      "P1",
       "TFM",
       "Planeamento",
       "Por fazer",
       "Direção",
     ]);
-    // Dez/25 is month index 11 (0-based) -> row.values position 7 + 11 = 18
-    expect(decRow[18]).toBe("10");
+    // Dez/25 is month index 11 (0-based) -> row.values position 8 + 11 = 19
+    expect(decRow[19]).toBe("10");
 
-    // Jan/26 is month index 12 (0-based) -> row.values position 7 + 12 = 19,
-    // distinct from Jan/25 at position 7, proving the two "Jan" columns don't collide.
-    expect(nextJanRow[19]).toBe("20");
+    // Jan/26 is month index 12 (0-based) -> row.values position 8 + 12 = 20,
+    // distinct from Jan/25 at position 8, proving the two "Jan" columns don't collide.
+    expect(nextJanRow[20]).toBe("20");
     // Unset month cells round-trip as "" (empty string), not undefined — ExcelJS
     // doesn't distinguish "never written" from "written as empty string" on read-back.
-    expect(nextJanRow[7]).toBe("");
+    expect(nextJanRow[8]).toBe("");
   });
 
   it("produces a header-only sheet when there are no rows", async () => {

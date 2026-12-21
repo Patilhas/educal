@@ -12,7 +12,11 @@ import { useLocalStorage } from "@/features/calendar/hooks";
 import type { IEvent, IEventEnums, IVacationPeriod, TEventCategory } from "@/shared/calendar/types";
 import type { IUser } from "@/shared/user/types";
 import { canManageCalendarEvents } from "@/shared/user/roles";
-import { getEventColorByCategory } from "@/features/calendar/helpers";
+import {
+  filterCalendarEvents,
+  getEffectiveEventIds,
+  getEventColorByCategory,
+} from "@/features/calendar/helpers";
 import type { TCalendarView, TEventColor } from "@/features/calendar/types";
 import { registerRuleTranslations } from "@/i18n/register-rules";
 
@@ -34,6 +38,8 @@ interface ICalendarContext {
   selectedCategories: TEventCategory[];
   filterEventsBySelectedCategories: (category: TEventCategory) => void;
   filterEventsBySelectedUser: (userId: IUser["id"] | "all") => void;
+  selectedEventIds: number[];
+  setSelectedEventIds: (ids: number[]) => void;
   users: IUser[];
   currentUser: IUser | null;
   canEditEvents: boolean;
@@ -124,11 +130,17 @@ export function CalendarProvider({
     "all",
   );
   const [selectedCategories, setSelectedCategories] = useState<TEventCategory[]>([]);
+  // Intentionally not persisted: the event filter resets on every page load.
+  const [selectedEventIds, setSelectedEventIds] = useState<number[]>([]);
 
   const [allEvents, setAllEvents] = useState<IEvent[]>(events || []);
   const [vacationsByYear, setVacationsByYear] = useState<Record<number, IVacationPeriod[]>>(initialVacationsByYear);
   const canEditEvents = currentUser ? canManageCalendarEvents(currentUser.role) : false;
-  const [academicYearStart, setAcademicYearStart] = useState(new Date().getFullYear());
+  const [academicYearStart, setAcademicYearStartState] = useState(new Date().getFullYear());
+  const setAcademicYearStart = (year: number) => {
+    setAcademicYearStartState(year);
+    setSelectedEventIds([]);
+  };
 
   const categoryColorMap = useMemo(
     () =>
@@ -255,20 +267,27 @@ export function CalendarProvider({
 
   const clearFilter = () => {
     setSelectedCategories([]);
+    setSelectedEventIds([]);
     setSelectedUserId("all");
   };
 
-  const filteredEvents = useMemo(() => {
-    return allEvents.filter((event) => {
-      const matchesCategory =
-        selectedCategories.length === 0 || selectedCategories.includes(event.category);
-      const matchesUser =
-        selectedUserId === "all" || event.user.id === selectedUserId;
-      const matchesAcademicYear = event.academicYearStart === academicYearStart;
+  // Ids of events that were deleted or moved to another academic year are ignored,
+  // otherwise a stale selection would hide every event without any visible filter.
+  const effectiveEventIds = useMemo(
+    () => getEffectiveEventIds(selectedEventIds, allEvents, academicYearStart),
+    [selectedEventIds, allEvents, academicYearStart],
+  );
 
-      return matchesCategory && matchesUser && matchesAcademicYear;
-    });
-  }, [allEvents, selectedCategories, selectedUserId, academicYearStart]);
+  const filteredEvents = useMemo(
+    () =>
+      filterCalendarEvents(allEvents, {
+        categories: selectedCategories,
+        userId: selectedUserId,
+        academicYearStart,
+        eventIds: effectiveEventIds,
+      }),
+    [allEvents, selectedCategories, selectedUserId, effectiveEventIds, academicYearStart],
+  );
 
   const vacations = useMemo(
     () => vacationsByYear[academicYearStart] ?? [],
@@ -291,6 +310,8 @@ export function CalendarProvider({
     selectedCategories,
     filterEventsBySelectedCategories,
     filterEventsBySelectedUser,
+    selectedEventIds: effectiveEventIds,
+    setSelectedEventIds,
     events: filteredEvents,
     allEvents,
     view: currentView,

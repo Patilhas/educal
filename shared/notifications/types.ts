@@ -4,6 +4,7 @@ export interface INotification {
   eventName: string;
   occurrenceId: string;
   occurrenceDescription: string;
+  occurrenceLabel?: string;
   occurrenceStartDate: string;
   createdAt: string;
   read: boolean;

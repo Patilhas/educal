@@ -2,6 +2,8 @@ import { weekendRule } from "./definitions/weekend.rule";
 import { holidayRule } from "./definitions/holiday.rule";
 import { vacationPeriodRule } from "./definitions/vacation-period.rule";
 import { eventNoOverlapRule } from "./definitions/event-no-overlap.rule";
+import { occurrenceNoOverlapRule } from "./definitions/occurrence-no-overlap.rule";
+import { occurrenceMinGapRule } from "./definitions/occurrence-min-gap.rule";
 import { minGapToEventRule } from "./definitions/min-gap-to-event.rule";
 import { minDurationRule } from "./definitions/min-duration.rule";
 import { minDaysToNextRule } from "./definitions/min-days-to-next.rule";
@@ -18,6 +20,8 @@ export const SERVER_RULES: IRuleDefinition[] = [
   vacationPeriodRule,
   eventNoOverlapRule,
   minGapToEventRule,
+  occurrenceNoOverlapRule,
+  occurrenceMinGapRule,
   minDurationRule,
   minDaysToNextRule,
 ];

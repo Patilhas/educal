@@ -17,18 +17,30 @@ import { useTranslations } from "@/i18n/use-translations";
 export function FilterEvents() {
 	const {
 		selectedCategories,
+		selectedEventIds,
+		selectedUserId,
 		filterEventsBySelectedCategories,
 		clearFilter,
 		getEventColor,
 		eventEnums,
 	} = useCalendar();
 	const { t } = useTranslations();
+	const hasActiveFilters =
+		selectedCategories.length > 0 || selectedEventIds.length > 0 || selectedUserId !== "all";
 
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Toggle variant="outline" className="cursor-pointer w-fit">
+				<Toggle
+					variant="outline"
+					// highlighted while any filter (category, event or user) is hiding something
+					pressed={hasActiveFilters}
+					className={`relative cursor-pointer w-fit ${hasActiveFilters ? "bg-accent text-accent-foreground" : ""}`}
+				>
 					<Filter className="h-4 w-4" />
+					{hasActiveFilters && (
+						<span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-blue-500" />
+					)}
 				</Toggle>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="w-[220px]">
@@ -58,7 +70,7 @@ export function FilterEvents() {
 				))}
 				<Separator className="my-2" />
 				<DropdownMenuItem
-					disabled={selectedCategories.length === 0}
+					disabled={!hasActiveFilters}
 					className="flex gap-2 cursor-pointer"
 					onClick={(e) => {
 						e.preventDefault();

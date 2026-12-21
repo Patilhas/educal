@@ -85,6 +85,7 @@ export const eventOccurrences = pgTable(
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
     description: text("description").notNull(),
+    label: text("label"),
     startDate: timestamp("start_date", { withTimezone: true }).notNull(),
     endDate: timestamp("end_date", { withTimezone: true }).notNull(),
     minDays: integer("min_days"),
